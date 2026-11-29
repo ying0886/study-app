@@ -3,9 +3,15 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.42.0
+  APP_VERSION: 4.43.0
   DATA_VERSION: 2026-11-25
-  本次变更: （4.42.0）今日学习台按档位决定要不要打乱选项——
+  本次变更: （4.43.0）新增「科目归档」，并把新大学化学归档——
+            ①归档只是收起：科目栏、总览、全局搜索里不再出现，知识点、题库（202 题）、刷题记录、笔记一条不删，刷题统计照旧算。
+            ②入口在 ⋯ → 资料 → 科目归档，每科一行，已归档的显示「恢复」，点一下原样回来；英语 / CAD 自学入口不参与归档。
+            ③判定优先本机覆盖（review.archived.v1）再退到 subjects.json 的 archived 字段：化学默认归档，换设备仍是归档，单机可随时恢复。
+            ④归档正在看的那科会自动切到默认科目，不会停在一个没有标签的科目上。
+            ⑤自测 _tmp/subj-archive-test.mjs 18 项：默认落点、题库未删、搜索前后、归档当前科目自动切走、无未捕获异常。
+  上次变更: （4.42.0）今日学习台按档位决定要不要打乱选项——
             ①补漏、推进两档按题库原序出题（跟着课本顺序走，方便记「第几题」），复习档仍每题重洗。
             ②同一轮里混着三个档，所以做的是逐题标记：qzStartRun 收的每一项带 nsh，qzRenderQ 按它决定洗不洗，不影响全局「选项」开关与手动刷题。
             ③单点「练」按钮同步：补漏/推进行传 keepOrder，复习行照旧打乱；按钮提示里写明是「保持原序」还是「打乱」。
@@ -1737,7 +1743,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.42.0">
+<meta name="app-version" content="4.43.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -9957,7 +9963,8 @@
           "计算器"
         ],
         "banned": "手机须关机并收起"
-      }
+      },
+      "archived": true
     },
     {
       "id": "advanced-math",
@@ -42750,7 +42757,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.42.0";
+  var APP_VERSION = "4.43.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -43207,18 +43214,23 @@
   }
   function pickSubject() {
     var seen = lsGet(LS_SEEN, null);
-    var id;
+    var vis = visSubjects(), id;   // [arch] 归档科目不参与「该打开哪科」的挑选
     if (seen === null || !Array.isArray(seen)) {
       id = defaultSubjectId();
     } else {
-      var unseen = DATA.subjects.filter(function (s) { return seen.indexOf(s.id) === -1; });
+      var unseen = vis.filter(function (s) { return seen.indexOf(s.id) === -1; });
       if (unseen.length) {
         id = unseen[unseen.length - 1].id;
       } else {
         var last = lsGet(LS_ACTIVE, null);
-        var hit = DATA.subjects.some(function (s) { return s.id === last; });
+        var hit = vis.some(function (s) { return s.id === last; });
         id = hit ? last : defaultSubjectId();
       }
+    }
+    /* 默认科目可能正好是归档掉的那科（考完就归档），退到默认科目或第一个可见科目 */
+    if (archivedOf(id)) {
+      var dv = defaultSubjectId();
+      id = !archivedOf(dv) ? dv : (vis.length ? vis[0].id : id);
     }
     lsSet(LS_SEEN, DATA.subjects.map(function (s) { return s.id; }));
     return id;
@@ -43532,13 +43544,15 @@
 
     renderExamBar();   // [exam] 考试题型与分值随科目切换
 
-    var many = DATA.subjects.length > 1;
+    /* [arch] 归档的科目不出标签位；如果只剩一个可见科目，连「总览」按钮一起收掉 */
+    var vis = visSubjects();
+    var many = vis.length > 1;
     subjectsBox.innerHTML = "";
     subjectsBox.hidden = !many;
     ovBtn.hidden = !many;
     if (!many) { closeOverview(); return; }
 
-    DATA.subjects.forEach(function (sub) {
+    vis.forEach(function (sub) {
       var b = txt("button", "tab", sub.name || sub.id);
       b.type = "button";
       b.setAttribute("aria-selected", sub.id === SID ? "true" : "false");
@@ -43564,9 +43578,10 @@
   }
 
   function renderOverview() {
-    if (DATA.subjects.length < 2) return;
+    var vis = visSubjects();
+    if (vis.length < 2) return;
     ovList.innerHTML = "";
-    DATA.subjects.forEach(function (sub) {
+    vis.forEach(function (sub) {
       var row = el("button", "ovrow");
       row.type = "button";
       row.setAttribute("aria-current", sub.id === SID ? "true" : "false");
@@ -49282,6 +49297,7 @@
     function fld(label, value) { return { label: label, text: String(value == null ? "" : value) }; }
     for (si = 0; si < DATA.subjects.length; si++) {
       sub = DATA.subjects[si];
+      if (archivedOf(sub.id)) continue;   // [arch] 归档科目不进全局搜索，免得搜出来点进去又切到看不见的科目
       for (i = 0; i < sub.knowledgePoints.length; i++) {
         k = sub.knowledgePoints[i];
         fields = [fld("编号", k.id), fld("名称", k.name), fld("章节", k.section), fld("内容", k.content),
@@ -54892,6 +54908,36 @@
   }
   function isUserSubject(sid) { var s = subjectById(sid); return !!(s && s.user); }
 
+  /* [arch] 科目归档：知识点、题库、刷题记录一份都不删，只是把科目从顶端科目栏、总览、
+     全局搜索里收起来（考完的科目不必天天占着标签位）。
+     判定优先级＝本机覆盖 > subjects.json 里的 archived 字段：
+       · 数据侧的 archived 是「默认归档」，换设备、清缓存后仍然是归档状态；
+       · 本机覆盖写成 review.archived.v1，恢复一次就只影响这台机器，不再改数据。
+     归档科目本身仍可用 subjectById 取到，任何记录操作都不受影响。 */
+  var LS_ARCH = "review.archived.v1";
+  function archOverrides() {
+    var m = lsGet(LS_ARCH, null);
+    return (m && typeof m === "object" && m.length === undefined) ? m : {};
+  }
+  function archivedOf(sid) {
+    var m = archOverrides(), s = subjectById(sid);
+    if (has0(m, sid)) return !!m[sid];
+    return !!(s && s.archived);
+  }
+  function setArchived(sid, on) {
+    var m = archOverrides();
+    m[sid] = !!on;
+    lsSet(LS_ARCH, m);
+  }
+  /* 科目栏、总览、全局搜索共用这一份「可见科目」口径，别各写一遍 */
+  function visSubjects() {
+    var out = [], i;
+    for (i = 0; i < DATA.subjects.length; i++) {
+      if (!archivedOf(DATA.subjects[i].id)) out.push(DATA.subjects[i]);
+    }
+    return out;
+  }
+
   /* 规整一个科目：只补默认值，不认识的字段原样保留（methods/network/examFormat 等以后能带过来）。
      返回 {ok, sub, warn} / {ok:false, err}。 */
   function normSubject(raw, idx) {
@@ -55547,7 +55593,7 @@
 
     dataBody.appendChild(txt("p", "dnote",
       "这里是" + APP_NAME + "的「资料入口」：新科目、新章节、新知识点都从这儿进来。" +
-      "内置四科随程序走；你导入的资料只存在本机（要换设备就用下面的导出 / 导入搬一次），删掉也只删这一份。"));
+      "内置科目随程序走；你导入的资料只存在本机（要换设备就用下面的导出 / 导入搬一次），删掉也只删这一份。"));
 
     /* —— 当前科目：导出 —— */
     var f1 = el("div", "dfield");
@@ -55698,6 +55744,42 @@
       f5.appendChild(ul);
     }
     dataBody.appendChild(f5);
+
+    /* —— 科目归档：考完的科目收起来，内容一份不删 —— */
+    var fa = el("div", "dfield");
+    fa.appendChild(txt("label", "", "科目归档"));
+    fa.appendChild(txt("p", "dnote",
+      "归档只是把科目从顶端科目栏、总览和全局搜索里收起来：知识点、题库、刷题记录、笔记都还在，" +
+      "刷题统计也照旧算。随时按「恢复」原样回来。"));
+    var ua = el("ul", "dlist");
+    for (var ai = 0; ai < DATA.subjects.length; ai++) {
+      (function (s) {
+        if (s.kind === "eng" || s.kind === "cad") return;   // 英语 / CAD 是自学入口，不参与归档
+        var on = archivedOf(s.id);
+        var li = el("li");
+        li.appendChild(txt("span", "dname", s.name || s.id));
+        li.appendChild(txt("span", "dmeta",
+          (s.knowledgePoints || []).length + " 点 · " + (on ? "已归档" : "在用")));
+        var tg = txt("button", "btn small", on ? "恢复" : "归档");
+        tg.type = "button";
+        tg.title = on ? "恢复显示这个科目，数据一直没动" : "从科目栏收起来，数据不删";
+        tg.addEventListener("click", function () {
+          setArchived(s.id, !on);
+          /* 归档掉正在看的那科：立刻切到第一个可见科目，否则卡片区停在一个没有标签的科目上 */
+          if (!on && s.id === SID) {
+            var v = visSubjects(), dv = defaultSubjectId();
+            if (v.length) { SID = archivedOf(dv) ? v[0].id : dv; lsSet(LS_ACTIVE, SID); }
+          }
+          DATA_MSG = on ? ("已恢复「" + (s.name || s.id) + "」") : ("已归档「" + (s.name || s.id) + "」，数据都还在");
+          renderAll();
+          renderData();
+        });
+        li.appendChild(tg);
+        ua.appendChild(li);
+      })(DATA.subjects[ai]);
+    }
+    fa.appendChild(ua);
+    dataBody.appendChild(fa);
 
     var hintTxt = [];
     hintTxt.push(sub ? sub.name : "");
