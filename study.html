@@ -3,9 +3,14 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.41.0
+  APP_VERSION: 4.42.0
   DATA_VERSION: 2026-11-25
-  本次变更: （4.41.0）军理顺序练习第256-275题录入——
+  本次变更: （4.42.0）今日学习台按档位决定要不要打乱选项——
+            ①补漏、推进两档按题库原序出题（跟着课本顺序走，方便记「第几题」），复习档仍每题重洗。
+            ②同一轮里混着三个档，所以做的是逐题标记：qzStartRun 收的每一项带 nsh，qzRenderQ 按它决定洗不洗，不影响全局「选项」开关与手动刷题。
+            ③单点「练」按钮同步：补漏/推进行传 keepOrder，复习行照旧打乱；按钮提示里写明是「保持原序」还是「打乱」。
+            ④自测 _tmp/today-order-test.mjs 13 项：整轮原序档 6 题 perm 恒等、造出的复习档 2 题被打乱、开关关掉后一律原序、无未捕获异常。
+  上次变更: （4.41.0）军理顺序练习第256-275题录入——
             ①这批20道里16道题库已有考点（公民履行兵役义务途径、国防动员说法、国防法第22条武装力量、现代与传统国防区别、军委机关改革总原则、国防历史启示、三大舰队、政治动员内容、两弹、武装/非武装侵略、井冈山红军、义务兵一年两征两退、人民军队宗旨、积极防御、北洋水师、动员权限），其中5道改过措辞，脚本判重认不出，已人工剔除。
             ②新增4题：国防动员的实质＝将战争潜力转化为战争实力（§1.4）；装备属陆军航空兵＝武装直升机、不属武警的是边防部队、2024年4月不再以军种形式存在的是战略支援部队（§1.6）。
             ③军理题库 290 → 294，全库 1823 → 1827。
@@ -1732,7 +1737,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.41.0">
+<meta name="app-version" content="4.42.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -5243,7 +5248,8 @@
         「蒙对」「想了很久」都是手动标记：不计入正确率，只影响复习顺序与提示。模拟考试里也能随手标（按钮或 G / H），
         标记不打断答题、当场不判分，交卷后按「蒙的」「想了很久」单独统计，并折算一个扣掉蒙对题的分数。<br>
         答题时右上角只显示题型——章节名会提前把考点说破，所以先藏起来，提交答案或点「看解析」后自动展开。<br>
-        选项顺序默认随机打乱（判断题的「正确 / 错误」保持原序）；可在上面「选项」里关掉，改回原始顺序。</p>
+        选项顺序默认随机打乱（判断题的「正确 / 错误」保持原序）；可在上面「选项」里关掉，改回原始顺序。
+        今日学习台的「补漏」「推进」两档例外——按题库原序出，方便对着书本第几题记；只有「复习」档跟着打乱。</p>
     </div>
 
     <div class="qcard" id="qCard" hidden>
@@ -42744,7 +42750,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.41.0";
+  var APP_VERSION = "4.42.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -52156,11 +52162,13 @@
     }
     return out;
   }
-  /* mode 省略＝全部题（卡片、薄弱知识点、蒙对清单、掌握度分组都走这条，行为不变） */
-  function qzPracticeKp(kid, mode) {
+  /* mode 省略＝全部题（卡片、薄弱知识点、蒙对清单、掌握度分组都走这条，行为不变）
+     keepOrder 省略＝照旧打乱选项；今日学习台的「补漏」「推进」行会传 true（[order]） */
+  function qzPracticeKp(kid, mode, keepOrder) {
     if (!QZ_READY) return;
     var m = (mode === "wrong" || mode === "ever") ? mode : "all";
-    var only = qzKpPoolMode(SID, kid, m);
+    var only = qzKpPoolMode(SID, kid, m), oi;
+    if (keepOrder) for (oi = 0; oi < only.length; oi++) only[oi].nsh = true;
     if (!only.length) {
       qzToast(m === "wrong" ? "这个考点没有还没改对的错题"
         : m === "ever" ? "这个考点还没有答错过的题" : "该知识点暂无可用题目");
@@ -52802,10 +52810,13 @@
   }
 
   /* n 项选项的显示顺序；两项（判断题的「正确 / 错误」）保持原序，语义有先后 */
-  function qzShufflePerm(n) {
+  /* [order] keep=true 时返回原序（恒等排列）：用于今日学习台的「补漏」「推进」两档。
+     为什么不干脆关掉 qzShufOn：那是全局开关，关掉会连手动刷题一起改回原序；
+     而这里要的是「同一轮里有的题打乱、有的不打乱」，只能逐题判。 */
+  function qzShufflePerm(n, keep) {
     var a = [], i, j, t;
     for (i = 0; i < n; i++) a.push(i);
-    if (n < 3 || !qzShufOn()) return a;
+    if (keep || n < 3 || !qzShufOn()) return a;
     for (i = n - 1; i > 0; i--) {
       j = Math.floor(Math.random() * (i + 1));
       t = a[i]; a[i] = a[j]; a[j] = t;
@@ -52877,8 +52888,10 @@
     if (!q) return;
     var it = q.it, mode = qzModeOf(it);
     QZ.qTs = nowMs();   // [v3.41.0] 单题用时起点
-    /* [shuf] 每次显示一道题都重洗：换题、回看已答的题、重练，看到的顺序都不会是上一次那个 */
-    QZ.perm = qzShufflePerm(it.o ? it.o.length : 0);
+    /* [shuf] 每次显示一道题都重洗：换题、回看已答的题、重练，看到的顺序都不会是上一次那个。
+       [order] 唯一例外：题目带 nsh（今日学习台补漏／推进档）时保持题库原序——这两档是按课本
+       顺序往下走的，选项顺序跟着换会让人记不住「第几题选什么」，复习档才打乱。 */
+    QZ.perm = qzShufflePerm(it.o ? it.o.length : 0, !!(q && q.nsh));
 
     byId("qIdx").textContent = (QZ.pos + 1) + " / " + QZ.list.length;
     qzMetaPaint(q, false);   // [quiet] 动笔前只给题型，章节 · 考点先收起（作答后自动展开）
@@ -55198,11 +55211,12 @@
     li.appendChild(main);
     var b = txt("button", "tdbtn", "练");
     b.type = "button";
-    b.title = "只练这个点（" + p.n + " 道）";
+    b.title = "只练这个点（" + p.n + " 道）" + (p.tag === "复习" ? "；选项顺序打乱" : "；选项保持原序");
     b.setAttribute("data-today", p.kid);
-    (function (kid) {
-      b.addEventListener("click", function () { qzPracticeKp(kid); });
-    })(p.kid);
+    /* [order] 补漏／推进按原序（跟着课本走，方便记「第几题」），复习档打乱 */
+    (function (kid, keep) {
+      b.addEventListener("click", function () { qzPracticeKp(kid, "all", keep); });
+    })(p.kid, p.tag !== "复习");
     li.appendChild(b);
     return li;
   }
@@ -55363,6 +55377,11 @@
     var r = todayRoute(SID), picks = r.fix.concat(r.rev).concat(r.fresh);
     if (!picks.length) { qzToast("今天没有要练的题"); return; }
     var now = nowMs(), list = [], skipped = 0, i, j, k, pool, due, take;
+    /* [order] 三档在同一个轮次里混着出题，所以要逐题标记来源：补漏、推进保持题库原序，
+       只有复习档打乱选项（判断题本来就不洗）。tk 只在本次组卷用，不落盘、不进记录。 */
+    for (i = 0; i < r.fix.length; i++) r.fix[i].tk = "fix";
+    for (i = 0; i < r.rev.length; i++) r.rev[i].tk = "rev";
+    for (i = 0; i < r.fresh.length; i++) r.fresh[i].tk = "fresh";
     function takeFrom(onlyDue) {
       for (i = 0; i < picks.length; i++) {
         pool = qzPoolOfKp(SID, picks[i].kid).slice(0);
@@ -55381,7 +55400,10 @@
           pool = due;
         }
         take = Math.min(TD_PER_KP, pool.length);
-        for (j = 0; j < take; j++) list.push(pool[j]);
+        for (j = 0; j < take; j++) {
+          pool[j].nsh = picks[i].tk !== "rev";
+          list.push(pool[j]);
+        }
       }
     }
     takeFrom(true);
