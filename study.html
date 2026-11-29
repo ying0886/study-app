@@ -3,9 +3,16 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.38.2
+  APP_VERSION: 4.39.0
   DATA_VERSION: 2026-11-25
-  本次变更: （4.38.2）修好精听「多次单击下一句，程序没反应」——根因在跳句基准，不是按钮失灵：
+  本次变更: （4.39.0）精听支持导入字幕——换一套题终于能换原文了：
+            ①新增「字幕」一项（SRT / VTT / LRC，每句带时间），原文与每句起止全部来自字幕；UTF-8 读不通时自动按 GBK 再试
+            ②导入后句数、当前句、逐句跳转、边界微调全部跟着新表走；换表会清掉按句号存的旧微调，免得错位
+            ③音频时长与原文时间轴差超过 12% 时明确提示「对不上」，不再让人以为播放器坏了
+            ④字幕只存本机 review.eng.sub.v1、不进同步快照；音频仍需每次重选（blob 不能持久化）
+            ⑤内置原文来自「24年12月四级听力第一套」，名字改为从数据 audio 字段读，不写死
+            自测：新增 _tmp/englisten-sub-test.mjs（21 条）；精听/播放器/英语综合回归全过
+  上次变更: （4.38.2）修好精听「多次单击下一句，程序没反应」——根因在跳句基准，不是按钮失灵：
             ①手机上跨句 seek 是异步的，设完 currentTime 立刻读回来还是旧值；旧代码每次点击都用
             engSentAt(audio.currentTime) 当基准，seek 没落地时反复算出同一句、反复跳同一处，连点就「不动」
             ②改为跳句时记住目标句号/目标位置（ENG_ST.jumpIdx/jumpBase/jumpAt），落地前一律以目标为准：
@@ -1694,7 +1701,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.38.2">
+<meta name="app-version" content="4.39.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -4949,6 +4956,10 @@
   .engnow .masked{color:transparent;text-shadow:0 0 9px var(--ink2);cursor:pointer;user-select:none}
   .engnow .hint{display:block;font-size:12px;color:var(--ink2);margin:6px 0 0}
   .engmeta{font-size:12.5px;color:var(--ink2);margin:10px 0 0;font-variant-numeric:tabular-nums}
+  /* 字幕缺失/对不上时的提示（v4.39.0）：原文来自字幕文件，不是从 mp3 里听出来的 */
+  .engwarn{font-size:12.5px;line-height:1.6;color:var(--warn);background:var(--warnBg);border-left:2px solid var(--warn);
+           border-radius:4px;padding:8px 10px;margin:0 0 12px}
+  .engwarn[hidden]{display:none}
   .engrate[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accentBg)}
   /* 边界微调（v4.17.0）：数据有残差时让使用者自己把句首/句尾挪正 */
   .enginforow{display:flex;align-items:center;gap:8px;margin:10px 0 0}
@@ -42610,7 +42621,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.38.2";
+  var APP_VERSION = "4.39.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -44863,7 +44874,112 @@
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
 
-  function engSents() { var L = engLis(); return (L && L.sentences) || []; }
+  /* ---------- 字幕：原文与逐句边界的真正来源（v4.39.0）----------
+     内置的 224 句是「24年12月四级第二套」那一份音频的人工时间轴，跟 mp3 文件本身
+     没有任何绑定：换 mp3 只换声音，原文不会跟着变。换一套题的正确做法是配一份字幕
+     （SRT / VTT / LRC），原文与逐句边界都从字幕来；没配就用内置那一套。 */
+  var ENG_SUB = null;
+  var ENG_SUB_LS = "review.eng.sub.v1";
+  try {
+    var _engSub = JSON.parse(lsRaw(ENG_SUB_LS) || "null");
+    if (_engSub && _engSub.sents && _engSub.sents.length) ENG_SUB = _engSub;
+  } catch (e) { ENG_SUB = null; }
+
+  function engSubBuiltin() { var L = engLis(); return (L && L.sentences) || []; }
+  function engSents() {
+    if (ENG_SUB && ENG_SUB.sents && ENG_SUB.sents.length) return ENG_SUB.sents;
+    return engSubBuiltin();
+  }
+  function engSubName() {
+    if (ENG_SUB) return ENG_SUB.name;
+    /* 内置那份是「24年12月四级第一套」的人工时间轴（whisper 转写 + 静音切句）。
+       名字从数据里的 audio 字段取，别写死——数据换套时这里跟着变。 */
+    var L = engLis(), an = (L && L.audio) || "";
+    return "内置" + (an ? "（" + an.replace(/\.mp3$/i, "") + "）" : "");
+  }
+  /* 解码：先按 UTF-8，出现替换符就再按 GBK 试一次（国内字幕常是 GBK） */
+  function engSubDecode(buf) {
+    var txt = "";
+    try { txt = new TextDecoder("utf-8").decode(buf); } catch (e) { txt = ""; }
+    var bad = (txt.match(/\uFFFD/g) || []).length;
+    if (bad > 0) {
+      try {
+        var g = new TextDecoder("gbk").decode(buf);
+        if ((g.match(/\uFFFD/g) || []).length < bad) txt = g;
+      } catch (e2) {}
+    }
+    return txt;
+  }
+  /* 解析 SRT / VTT / LRC 成 {start,end,text}；没时间轴的文件一律不收 */
+  function engParseSub(text) {
+    var lines = String(text || "").replace(/\r/g, "").split("\n");
+    var out = [], cur = null, i;
+    var reCue = /(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})/;
+    var reLrc = /^\s*\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
+    var clean = function (s) { return String(s).replace(/<[^>]+>/g, "").replace(/\{[^}]*\}/g, "").trim(); };
+    for (i = 0; i < lines.length; i++) {
+      var ln = lines[i], m = reCue.exec(ln);
+      if (m) {
+        cur = { start: (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / 1000,
+                end: (+m[5]) * 3600 + (+m[6]) * 60 + (+m[7]) + (+m[8]) / 1000, text: "" };
+        out.push(cur);
+        continue;
+      }
+      var l = reLrc.exec(ln);
+      if (l) {
+        var frac = l[3] ? (+l[3]) / Math.pow(10, String(l[3]).length) : 0;
+        cur = { start: (+l[1]) * 60 + (+l[2]) + frac, end: 0, text: clean(l[4]) };
+        out.push(cur);
+        continue;
+      }
+      if (!cur) continue;
+      var tx = clean(ln);
+      if (!tx) { cur = null; continue; }
+      if (/^\d+$/.test(tx) && !cur.text) continue;   /* SRT 的序号行 */
+      cur.text = cur.text ? cur.text + " " + tx : tx;
+    }
+    var res = [], k;
+    for (k = 0; k < out.length; k++) if (out[k].text) res.push(out[k]);
+    res.sort(function (a, b) { return a.start - b.start; });
+    for (k = 0; k < res.length; k++) {
+      var nx = k < res.length - 1 ? res[k + 1].start : 0;
+      if (!(res[k].end > res[k].start)) res[k].end = nx > res[k].start ? nx - 0.02 : res[k].start + 0.8;
+      else if (nx > res[k].start && res[k].end > nx - 0.02) res[k].end = nx - 0.02;
+      if (!(res[k].end > res[k].start)) res[k].end = res[k].start + 0.8;
+      res[k].id = k;
+      res[k].start = Math.round(res[k].start * 1000) / 1000;
+      res[k].end = Math.round(res[k].end * 1000) / 1000;
+    }
+    return res;
+  }
+  /* 换字幕要连带清掉按句号存的边界微调：句号含义变了，留着只会错位 */
+  function engSubDropAdj() {
+    var o = engRecs();
+    if (o.lisAdj && typeof o.lisAdj === "object") { delete o.lisAdj; engSave(o); }
+    ENG_ST.sentIdx = 0;
+    ENG_ST.jumpIdx = -1;
+  }
+  function engSubLoad(file, done) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var sents = [];
+      try { sents = engParseSub(engSubDecode(fr.result)); } catch (e) { sents = []; }
+      if (sents.length < 2) { done("没能从这份文件里读出带时间轴的字幕。支持 .srt / .vtt / .lrc（每句要有时间）。"); return; }
+      ENG_SUB = { name: file.name, sents: sents };
+      try { lsPut(ENG_SUB_LS, JSON.stringify(ENG_SUB)); } catch (e) {}
+      engSubDropAdj();
+      done("");
+      engRender();
+    };
+    fr.onerror = function () { done("读文件失败，换一份试试。"); };
+    fr.readAsArrayBuffer(file);
+  }
+  function engSubReset() {
+    ENG_SUB = null;
+    try { lsDel(ENG_SUB_LS); } catch (e) {}
+    engSubDropAdj();
+    engRender();
+  }
   function engFmt(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     var m = Math.floor(sec / 60), s2 = Math.floor(sec % 60);
@@ -45075,6 +45191,21 @@
     var rb = byId("engRate");
     if (rb) rb.textContent = ENG_ST.rate + "x";
     engPaintAdj();
+    engPaintWarn();
+  }
+  /* 音频时长和原文时间轴差超过 12% 就提示：这两样不是一回事，别让错位看起来像 bug */
+  function engPaintWarn() {
+    var wb = byId("engSubWarn");
+    if (!wb) return;
+    var a = ENG_AUDIO, ss = engSents();
+    var total = ss.length ? ss[ss.length - 1].end : 0;
+    var d = a ? a.duration : 0;
+    if (!d || !isFinite(d) || total <= 0) { if (!wb.hidden) wb.hidden = true; return; }
+    if (Math.abs(d - total) / total > 0.12) {
+      var s = "注意：当前原文是" + engSubName() + "，时间轴到 " + engFmt(total) + "；和这份 " + engFmt(d)
+        + " 的音频对不上，逐句位置会越走越偏。请换回配套音频，或导入这套题自己的字幕。";
+      if (wb.hidden || wb.textContent !== s) { wb.textContent = s; wb.hidden = false; }
+    } else if (!wb.hidden) wb.hidden = true;
   }
 
   function engListenPlayer(host) {
@@ -45116,6 +45247,62 @@
       chgRow.appendChild(chg);
       box.appendChild(chgRow);
     }
+    /* 字幕＝原文与逐句边界的来源（v4.39.0）。mp3 里读不出文字，所以换套题必须配字幕。 */
+    var subWrap = el("div", "");
+    var subInp = el("input", "engfile");
+    subInp.type = "file";
+    subInp.id = "engSubFile";
+    subInp.setAttribute("accept", ".srt,.vtt,.lrc,text/plain");
+    subInp.setAttribute("aria-label", "导入字幕文件");
+    subInp.hidden = true;
+    subWrap.appendChild(subInp);
+
+    var subRow = el("div", "engrow");
+    var subLab = el("span", "engmeta");
+    subLab.id = "engSubLab";
+    subLab.style.flex = "1 1 auto";
+    subLab.textContent = "字幕：" + engSubName() + " · " + ss.length + " 句";
+    subRow.appendChild(subLab);
+    var subBtn = txt("button", "btn small", ENG_SUB ? "换一份" : "导入字幕");
+    subBtn.type = "button";
+    subBtn.id = "engSubBtn";
+    subBtn.style.flex = "0 0 auto";
+    subBtn.title = "支持 SRT / VTT / LRC；原文和每句起止都从这份字幕来";
+    subBtn.addEventListener("click", function () { subInp.click(); });
+    subRow.appendChild(subBtn);
+    if (ENG_SUB) {
+      var subRst = txt("button", "btn small", "恢复内置");
+      subRst.type = "button";
+      subRst.id = "engSubReset";
+      subRst.style.flex = "0 0 auto";
+      subRst.addEventListener("click", function () { engSubReset(); });
+      subRow.appendChild(subRst);
+    }
+    subWrap.appendChild(subRow);
+
+    var subMsg = el("p", "engsub");
+    subMsg.id = "engSubMsg";
+    subMsg.hidden = true;
+    subWrap.appendChild(subMsg);
+
+    subInp.addEventListener("change", function () {
+      var f = subInp.files && subInp.files[0];
+      if (!f) return;
+      engSubLoad(f, function (err) {
+        if (!err) return;                     /* 成功会走 engRender 整块重建 */
+        var m = byId("engSubMsg");
+        if (m) { m.textContent = err; m.hidden = false; }
+      });
+    });
+
+    var subTip = el("details", "");
+    subTip.appendChild(txt("summary", "", "换了音频，为什么原文没变？"));
+    subTip.appendChild(txt("p", "engsub",
+      "原文和每句的起止时间不是从 mp3 里识别出来的，而是跟着「字幕」走的。页面里只内置了「24年12月四级听力第一套」这一份，"
+      + "换成第二套的音频，声音换了、原文仍是第一套，逐句位置自然对不上。"
+      + "要配那套题自己的字幕（.srt / .vtt / .lrc，每句带时间），原文与逐句边界才会一起换。"));
+    subWrap.appendChild(subTip);
+    box.appendChild(subWrap);
     var det2 = el("details", "");
     det2.appendChild(txt("summary", "", "音频怎么弄到手机上？"));
     det2.appendChild(txt("p", "engsub",
@@ -45128,6 +45315,11 @@
 
     var p2 = el("div", "engcard");
     p2.appendChild(txt("p", "engtip", ENG_ST.audioName + " · " + ss.length + " 句 · 已选好"));
+    /* 音频与原文时间轴差太多时说清楚，别让人以为程序坏了（内容由 engPaintWarn 填） */
+    var warnEl = el("p", "engwarn");
+    warnEl.id = "engSubWarn";
+    warnEl.hidden = true;
+    p2.appendChild(warnEl);
     var pos = el("p", "engmeta");
     pos.id = "engPos";
     pos.textContent = engFmt(a.currentTime) + " / " + engFmt(a.duration || 0);
@@ -45277,6 +45469,7 @@
     }
     p2.appendChild(adjBox);
     engPaintAdj();
+    engPaintWarn();
     host.appendChild(p2);
 
     var det = el("details", "engbox");
@@ -45747,6 +45940,11 @@
     recs: engRecs, sum: engSum, build: engBuild, render: engRender,
     /* 精听（v4.17.0）：句子边界与跳转，供 _tmp/englisten-test.mjs 断言 */
     sents: function () { return engSents(); },
+    /* 字幕（v4.39.0）：原文与逐句边界的来源，测 _tmp/englisten-sub-test.mjs 用 */
+    sub: function () { return ENG_SUB; },
+    subName: engSubName,
+    subReset: engSubReset,
+    parseSub: engParseSub,
     sentAt: function (t) { return engSentAt(t); },
     startOf: function (i) { return engStartOf(i); },
     endOf: function (i) { return engEndOf(i); },
