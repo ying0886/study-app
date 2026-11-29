@@ -1,6 +1,6 @@
 {
-  "version": "4.39.1",
+  "version": "4.39.2",
   "url": "https://ying0886.github.io/study-app/study.html",
-  "notes": "①内置第二套（247 句，whisper 转写），可一键切换第一套/第二套②选错套按文件名提示；修掉跳句在句界误判到句末而暂停的问题",
+  "notes": "①「第一套/第二套」选中项加 accent 高亮，之前看不出当前是哪套②附带 _build/english/listening-2.srt 存档（247 句）",
   "date": "2026-11-29"
 }
