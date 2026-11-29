@@ -98,6 +98,18 @@
   .qwrap{margin-top:2px}
 
   /* ---------- 任务卡 ---------- */
+  .fig{margin:12px 0 6px;padding:10px;border:1px solid var(--line2);border-radius:4px;background:#fff}
+  .fig-bd{max-width:420px;margin:0 auto}
+  .fig svg{display:block;width:100%;height:auto}
+  .fig figcaption{margin-top:8px;font-size:12px;line-height:1.6;color:var(--ink2);text-align:center}
+  /* 点图铺满屏幕看细节，再点还原（手机上看不清 300px 的方图） */
+  .fig{cursor:zoom-in}
+  .fig.zoom{position:fixed;top:0;left:0;right:0;bottom:0;z-index:200;margin:0;border:0;border-radius:0;
+            padding:14px;overflow:auto;cursor:zoom-out;background:#fff;display:flex;flex-direction:column;
+            justify-content:center}
+  .fig.zoom .fig-bd{max-width:none;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+  .fig.zoom svg{width:min(94vw,66vh);height:auto;max-width:100%}
+  .fig.zoom figcaption{margin-top:12px}
   .task{margin:18px 0 0;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:3px;background:#fff;padding:16px 18px}
   .task-hd{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:4px}
   .task-hd b{font-size:14.5px}
@@ -360,25 +372,68 @@
         <b>任务 T2 · 圆形徽标</b>
         <span class="file">作业/02-圆形徽标.dwg</span>
       </div>
-      <p>画一个直径 240 的徽标：外圆 φ240、内圆 φ200 同心，中间一个内接于 R80 圆的正五边形，五边形顶点两两连线成五角星，外圈加三段装饰弧。这一张练的是<strong>「把新图形挂到旧图形上」</strong>。</p>
+      <p>画一个直径 240 的徽标：外圆 φ240、内圆 φ200 同心；中间一个五角星，5 个尖都落在 R80 上；环带里再放三段 R110 的装饰弧，五角星一条边上压一条宽 6 的飘带。这一张练的是<strong>「把新图形挂到旧图形上」</strong>——所有尺寸都靠捕捉和极坐标输进去，不靠眼看。</p>
+      <figure class="fig">
+        <div class="fig-bd"><svg role="img" aria-label="圆形徽标成品图：双环、五角星、三段装饰弧" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 524 524" width="100%">
+  <rect width="100%" height="100%" fill="#fff"/>
+  <g stroke="#111" fill="none" stroke-width="1.7">
+    <circle cx="262" cy="262" r="204.00"/>
+    <circle cx="262" cy="262" r="170.00"/>
+  </g>
+
+  <path d="M 262.00 126.00 L 182.06 372.03 L 391.34 219.97 L 132.66 219.97 L 341.94 372.03 Z" fill="none" stroke="#111" stroke-width="1.7"/>
+  <g stroke="#111" fill="none" stroke-width="2.8" stroke-linecap="round">
+    <path d="M 437.72 325.96 L 438.33 324.25 L 438.93 322.54 L 439.51 320.82 L 440.07 319.10 L 440.62 317.37 L 441.14 315.63 L 441.66 313.89 L 442.15 312.15 L 442.63 310.40 L 443.09 308.65 L 443.53 306.89 L 443.96 305.13 L 444.37 303.36 L 444.76 301.59 L 445.14 299.81 L 445.49 298.04 L 445.84 296.26 L 446.16 294.47 L 446.47 292.69 L 446.75 290.90 L 447.03 289.10 L 447.28 287.31 L 447.52 285.51 L 447.74 283.71 L 447.94 281.91 L 448.12 280.10 L 448.29 278.30 L 448.44 276.49 L 448.57 274.68 L 448.68 272.87 L 448.78 271.06 L 448.86 269.25 L 448.92 267.44 L 448.96 265.63 L 448.99 263.81 L 449.00 262.00 L 448.99 260.19 L 448.96 258.37 L 448.92 256.56 L 448.86 254.75 L 448.78 252.94 L 448.68 251.13 L 448.57 249.32 L 448.44 247.51 L 448.29 245.70 L 448.12 243.90 L 447.94 242.09 L 447.74 240.29 L 447.52 238.49 L 447.28 236.69 L 447.03 234.90 L 446.75 233.10 L 446.47 231.31 L 446.16 229.53 L 445.84 227.74 L 445.49 225.96 L 445.14 224.19 L 444.76 222.41 L 444.37 220.64 L 443.96 218.87 L 443.53 217.11 L 443.09 215.35 L 442.63 213.60 L 442.15 211.85 L 441.66 210.11 L 441.14 208.37 L 440.62 206.63 L 440.07 204.90 L 439.51 203.18 L 438.93 201.46 L 438.33 199.75 L 437.72 198.04"/>
+    <path d="M 229.53 77.84 L 227.74 78.16 L 225.96 78.51 L 224.19 78.86 L 222.41 79.24 L 220.64 79.63 L 218.87 80.04 L 217.11 80.47 L 215.35 80.91 L 213.60 81.37 L 211.85 81.85 L 210.11 82.34 L 208.37 82.86 L 206.63 83.38 L 204.90 83.93 L 203.18 84.49 L 201.46 85.07 L 199.75 85.67 L 198.04 86.28 L 196.34 86.91 L 194.65 87.55 L 192.96 88.21 L 191.28 88.89 L 189.60 89.58 L 187.93 90.29 L 186.27 91.02 L 184.62 91.76 L 182.97 92.52 L 181.33 93.29 L 179.70 94.08 L 178.07 94.89 L 176.46 95.71 L 174.85 96.55 L 173.25 97.40 L 171.66 98.27 L 170.07 99.15 L 168.50 100.05 L 166.93 100.97 L 165.38 101.90 L 163.83 102.84 L 162.29 103.80 L 160.76 104.77 L 159.24 105.76 L 157.73 106.77 L 156.23 107.79 L 154.74 108.82 L 153.26 109.87 L 151.79 110.93 L 150.33 112.00 L 148.88 113.09 L 147.44 114.20 L 146.02 115.31 L 144.60 116.45 L 143.19 117.59 L 141.80 118.75 L 140.42 119.92 L 139.04 121.11 L 137.68 122.31 L 136.33 123.52 L 135.00 124.74 L 133.67 125.98 L 132.36 127.23 L 131.06 128.50 L 129.77 129.77 L 128.50 131.06 L 127.23 132.36 L 125.98 133.67 L 124.74 135.00 L 123.52 136.33 L 122.31 137.68 L 121.11 139.04 L 119.92 140.42 L 118.75 141.80"/>
+    <path d="M 118.75 382.20 L 119.92 383.58 L 121.11 384.96 L 122.31 386.32 L 123.52 387.67 L 124.74 389.00 L 125.98 390.33 L 127.23 391.64 L 128.50 392.94 L 129.77 394.23 L 131.06 395.50 L 132.36 396.77 L 133.67 398.02 L 135.00 399.26 L 136.33 400.48 L 137.68 401.69 L 139.04 402.89 L 140.42 404.08 L 141.80 405.25 L 143.19 406.41 L 144.60 407.55 L 146.02 408.69 L 147.44 409.80 L 148.88 410.91 L 150.33 412.00 L 151.79 413.07 L 153.26 414.13 L 154.74 415.18 L 156.23 416.21 L 157.73 417.23 L 159.24 418.24 L 160.76 419.23 L 162.29 420.20 L 163.83 421.16 L 165.38 422.10 L 166.93 423.03 L 168.50 423.95 L 170.07 424.85 L 171.66 425.73 L 173.25 426.60 L 174.85 427.45 L 176.46 428.29 L 178.07 429.11 L 179.70 429.92 L 181.33 430.71 L 182.97 431.48 L 184.62 432.24 L 186.27 432.98 L 187.93 433.71 L 189.60 434.42 L 191.28 435.11 L 192.96 435.79 L 194.65 436.45 L 196.34 437.09 L 198.04 437.72 L 199.75 438.33 L 201.46 438.93 L 203.18 439.51 L 204.90 440.07 L 206.63 440.62 L 208.37 441.14 L 210.11 441.66 L 211.85 442.15 L 213.60 442.63 L 215.35 443.09 L 217.11 443.53 L 218.87 443.96 L 220.64 444.37 L 222.41 444.76 L 224.19 445.14 L 225.96 445.49 L 227.74 445.84 L 229.53 446.16"/>
+  </g>
+  <!-- 飘带：沿五角星一条边、从尖往里画一段宽 6 的多段线（任务步骤 6）。
+       只画 45%，画满整条边会穿心，看着像把图划掉了。 -->
+  <path d="M 182.06 372.03 L 276.24 303.60"
+        stroke="#111" stroke-width="10.2" stroke-linecap="butt" fill="none"/>
+  <circle cx="262" cy="262" r="2.4" fill="#111"/>
+
+  <g class="dim" stroke="#8a6d3b" fill="#8a6d3b" stroke-width="1" font-family="system-ui, sans-serif" font-size="13">
+    <!-- 外圆 φ240 -->
+    <path d="M 262.00 41.00 L 262.00 54.60" fill="none"/>
+    <text x="262.00" y="35.90" text-anchor="middle">φ240（R120）</text>
+    <!-- 内圆 φ200 -->
+    <path d="M 262.00 483.00 L 262.00 435.40" fill="none"/>
+    <text x="262.00" y="489.80" text-anchor="middle">φ200（R100）</text>
+    <!-- R110：从右侧装饰弧引到外面（R80 不标在图上，放到正文里说，免得压住星形线条） -->
+    <path d="M 449.00 262.00 L 479.60 272.20" fill="none"/>
+    <text x="481.30" y="273.90" text-anchor="start">R110</text>
+  </g>
+</svg></div>
+        <figcaption>成品图：φ240 与 φ200 同心环，五角星顶点在 R80 上（尖朝上），环带里三段 R110 的装饰弧各跨 40°，五角星一条边上压着宽 6 的飘带。</figcaption>
+      </figure>
       <ol class="steps">
         <li><kbd>C</kbd> 空格，圆心输 <b>0,0</b>，半径 <b>120</b>；再 <kbd>C</kbd> 空格，圆心直接<b>把光标放到刚画的圆上、等出现「圆心」标记再点</b>，半径 <b>100</b>。两个圆心必须重合。</li>
-        <li><kbd>POL</kbd> 空格 → <b>5</b> → 圆心同上用捕捉 → <code class="inl">I</code> → <b>80</b>。五边形顶点会落在 R80 上。</li>
+        <li><kbd>POL</kbd> 空格 → <b>5</b> → 圆心同上用捕捉 → <code class="inl">I</code> → <b>80</b>。<b>这一步的关键是方向</b>：定半径时把光标往<b>正上方</b>拉再输 80，第一个顶点才会朝上，五角星的尖也就朝上。</li>
         <li><kbd>L</kbd> 空格，从五边形一个顶点连到<b>隔一个</b>的顶点（用「端点」捕捉），连 5 条，成一个五角星。会多出 5 个交叉点，这是对的。</li>
-        <li><kbd>A</kbd>（圆弧）→ 起点落在外圆、端点落在内圆，输半径 <b>110</b>，做一段装饰弧。同样操作再来两次，三段弧分别放在 0°、120°、240° 三个方向（换起点位置就行，这一章还不要求复制）。</li>
-        <li><kbd>PL</kbd> 空格 → 输 <code class="inl">W</code> → 起点宽 <b>6</b> 终点宽 <b>6</b> → 沿五角星一条边画一段带宽度的小飘带，体会宽多段线。</li>
+        <li><b>把五边形删掉</b>：<kbd>E</kbd> 空格 → 点五边形的边 → 回车。五边形只是定位用的辅助线，留着它成品里就是一团交错的线，照图也看不出对错。</li>
+        <li><kbd>A</kbd> 空格 → 起点输 <code class="inl">110&lt;-20</code> → 按 <code class="inl">E</code> 空格切到<b>端点</b>模式（不按 E 会变成「第二点」，弧就不对了）→ 端点输 <code class="inl">110&lt;20</code> → 再按 <code class="inl">R</code> 空格（这一步别漏，不按 R 它不会问半径）→ 输 <b>110</b>。这就是环带正中那条弧，跨 40°。</li>
+        <li>另外两段同样画：起点/端点换成 <code class="inl">110&lt;100</code>→<code class="inl">110&lt;140</code>、<code class="inl">110&lt;220</code>→<code class="inl">110&lt;260</code>。三段分别居中在 0°、120°、240°。</li>
+        <li><kbd>PL</kbd> 空格 → 输 <code class="inl">W</code> → 起点宽 <b>6</b> 终点宽 <b>6</b> → 沿五角星一条边，从尖点往里画<b>一小段</b>（「端点」捕捉起，沿边捕捉方向，别画到另一个尖——五角星的边都穿过中心，画满会把图划开）。体会宽多段线。</li>
       </ol>
       <ul class="check">
         <li><label><input type="checkbox" data-k="c2a"><span>两个圆的圆心重合：<kbd>DIST</kbd> 量两圆心 = 0</span></label></li>
-        <li><label><input type="checkbox" data-k="c2b"><span>五边形 5 个顶点到圆心的距离都 = 80（抽查 3 个）</span></label></li>
+        <li><label><input type="checkbox" data-k="c2b"><span>五角星 5 个尖到圆心的距离都 = 80（<kbd>DIST</kbd> 抽查 3 个）</span></label></li>
         <li><label><input type="checkbox" data-k="c2c"><span>五角星 5 条连线，放大后没有一条线头戳出顶点</span></label></li>
-        <li><label><input type="checkbox" data-k="c2d"><span>装饰弧的端点真的落在外圆和内圆上（不是浮在旁边）</span></label></li>
+        <li><label><input type="checkbox" data-k="c2d"><span>三段装饰弧半径都是 110，端点都在 R110 上（选中看特性，或 <kbd>DIST</kbd> 量圆心到端点）</span></label></li>
+        <li><label><input type="checkbox" data-k="c2f"><span>五边形辅助线已删掉，成品里看不到正五边形的直边</span></label></li>
         <li><label><input type="checkbox" data-k="c2e"><span>带宽度的那段飘带，选中后能在特性里看到「宽度 6」</span></label></li>
       </ul>
       <div class="pit"><b>大概率会踩的坑</b>
         <ul>
           <li>第二、三个圆的圆心靠「看着差不多」点上去 → 差 0.3 mm，肉眼看不出来，但 DIST 一量就露。必须等捕捉标记出现再点。</li>
           <li>五角星连成「相邻顶点」了，画出来是正五边形。要连<b>隔一个</b>的顶点。</li>
+          <li>画完星忘了删五边形 → 成品是一团交错的线，自己看都分不清哪条是星、哪条是辅助线。删掉后只剩 5 条斜线，一眼能验。</li>
+          <li>装饰弧按「起点-第二点-半径」画成了 S 形 → 大概率是漏了 <code class="inl">E</code>。弧一画歪就 <kbd>U</kbd> 撤销重来，别在歪弧上接着修。</li>
+          <li>画完星忘了删五边形 → 成品是一团交错的线，自己看都分不清哪条是星、哪条是辅助线。删掉后只剩 5 条斜线，一眼能验。</li>
+          <li>装饰弧按「起点-第二点-半径」画成了 S 形 → 大概率是漏了 <code class="inl">E</code>。弧一画歪就 <kbd>U</kbd> 撤销重来，别在歪弧上接着修。</li>
+          <li>画完星忘了删五边形 → 成品是一团交错的线，自己看都分不清哪条是星、哪条是辅助线。删掉后只剩 5 条斜线，一眼能验。</li>
+          <li>装饰弧按「起点-第二点-半径」画成了 S 形 → 大概率是漏了 <code class="inl">E</code>。弧一画歪就 <kbd>U</kbd> 撤销重来，别在歪弧上接着修。</li>
         </ul>
       </div>
     </div>
@@ -1040,6 +1095,24 @@
   }
   refresh();
   refreshPk();
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  /* 参考图点一下铺满屏幕，再点还原（手机上要看清 300px 方图的细节） */
+  document.addEventListener("click", function(e){
+    var t = e.target, fig = null;
+    while (t && t !== document.body) {
+      /* 只认 <figure class="fig">。内层 .fig-bd 也含 "fig"，按字符串包含判断会误命中 */
+      if (t.tagName === "FIGURE") { fig = t; break; }
+      t = t.parentNode;
+    }
+    if (!fig) return;
+    var on = String(fig.className).indexOf("zoom") < 0;
+    fig.className = on ? "fig zoom" : "fig";
+    document.body.style.overflow = on ? "hidden" : "";
+  });
 })();
 </script>
 </body>
