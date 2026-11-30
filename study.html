@@ -3,9 +3,21 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.46.0
+  APP_VERSION: 4.47.0
   DATA_VERSION: 2026-11-25
-  本次变更: （4.46.0）①军理补 18 题（刷题 App 顺序练习 276–305，30 张截图）：§3.2 安全环境 8 题（六方会谈/中越全面战略合作伙伴/中印最大障碍/海上邻国 8 个/黄岩岛 200 海里/核武邻国 4 个/三位一体 1 个/睦邻安邻富邻）、§3.1 战略格局 5 题（印太战略首要抓手四边机制/日本新军事战略目的/传统安全回归/民族宗教问题占局部冲突 50%+）、§1 中国国防 5 题（长征1号第 5 个核潜艇国家/神舟命名/2018 武警三队伍退役/四大部改 15 个职能部门/对越自卫反击战阶段）。
+  本次变更: （4.47.0）今日路线的「推进」补上「待巩固」这一档（修补一个会让推进永久为空的缺口）——
+            ①问题：推进原来只收「一道题都没答过」的点（done=0）；而「做过几题、且全对」的点是 tier=partial，
+              在推进这边因为 done>0 被判成 miss，在补漏那边又不在危险/薄弱/待复核/已掌握四档里，
+              两头都不收 → 点一次「练」（每点只出 3 道题）就永久从今日路线消失。
+              实测：军理 19 个点各做前 3 题全对后，fix / rev / fresh 全为 0，整张卡变空。
+            ②改法：推进走两遍同一段序——先收 new（最多 2 个），没凑满再用 partial 补位（最多 1 个）；
+              理由行写「第 N 段「…」· 已刷 M/N 题，还剩 K 题」，一眼看出是接着刷而不是新开。
+            ③为什么只补 1 个、且排在 new 之后：partial 会一直留到该点刷完或答错，
+              两个名额都给它等于长期占位，后面的段永远推不到；仍保持题库原序（跟着课本走）。
+            ④未动：三档名额（补漏 3 / 复习 2 / 推进 2）、补漏打分与价值层、掌握度六档、遗忘曲线、
+              快照 schema 2、题库一条未改。
+            ⑤自测 _tmp/today-part-test.mjs：14 项（new 优先、partial 补位、最多 1 个、理由文案、原序、无异常）。
+  上次变更: （4.46.0）①军理补 18 题（刷题 App 顺序练习 276–305，30 张截图）：§3.2 安全环境 8 题（六方会谈/中越全面战略合作伙伴/中印最大障碍/海上邻国 8 个/黄岩岛 200 海里/核武邻国 4 个/三位一体 1 个/睦邻安邻富邻）、§3.1 战略格局 5 题（印太战略首要抓手四边机制/日本新军事战略目的/传统安全回归/民族宗教问题占局部冲突 50%+）、§1 中国国防 5 题（长征1号第 5 个核潜艇国家/神舟命名/2018 武警三队伍退役/四大部改 15 个职能部门/对越自卫反击战阶段）。
             ②另 12 题判为同题跳过（陆上邻国、专属经济区 200 海里、南海焦点南沙、与我发生海战的越南等），未重复收录。
             ③§1.6 非武装颠覆题补辨析：非武装颠覆归国家安全部门，非武装暴力颠覆（动乱暴乱）归武装警察，两种口径不再打架。
             ④军理 294 → 312 题，全库 1827 → 1845 题。
@@ -1775,7 +1787,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.46.0">
+<meta name="app-version" content="4.47.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -42987,7 +42999,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.46.0";
+  var APP_VERSION = "4.47.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -55943,7 +55955,7 @@
      全部现算、不落盘；打分只用于排序，不显示给人看，界面上只写「为什么选它」。
      [fsrs] 补漏打分里的「遗忘」项由遗忘曲线给（到期题 ×2 ＋ 最急那道 (1−R)×6），
      不再只看「距上次多少天」——同名但难度不同的题，不该按同一个天数对待。 */
-  var TD_FIX_MAX = 3, TD_NEW_MAX = 2, TD_PER_KP = 3, TD_REV_MAX = 2;
+  var TD_FIX_MAX = 3, TD_NEW_MAX = 2, TD_PER_KP = 3, TD_REV_MAX = 2, TD_PART_MAX = 1;
   /* 今日路线算出的「指路话」，由 renderToday 写、renderGrowth 复用（成长卡重绘后要再写一次） */
   var TODAY_TIP = "";
   function paintGrowthTip() {
@@ -56021,31 +56033,51 @@
     out.fix = fixC;
     out.rev = revC;
 
-    /* ② 推进：段序就是课程顺序，走到第一个「没动过」的点就停（凑够 2 个为止）。
+    /* ② 推进：段序就是课程顺序，走两遍——
+       第一遍只收「一道题都没答过」的点（状态 new），最多 2 个；
+       new 没凑满时再走第二遍，收「刷过一部分、且全对」的点（tier=partial），最多 1 个。
+       为什么要第二遍：partial 在补漏那边不收（补漏只认危险 / 薄弱 / 待复核 / 已掌握），
+       在推进这边又因为 done>0 被判成 miss，两头落空——点一次「练」（每点只出 3 道题）
+       就永远从今日路线消失，表现成「没有推进」。2026-11-30 实测：军理 19 点各做 3 题全对后
+       fix / rev / fresh 全为 0，整张卡变空。
+       partial 只补 1 个、且排在 new 之后：它会一直留到该点刷完或答错为止，
+       两个名额都给它等于长期占位，后面的段永远推不到。
        PATH 在脚本里定义得比 renderAll 晚（首屏渲染时还是 undefined），
        所以这里必须先探一下，否则首屏会抛「reading 'subjects'」——踩过（E51）。 */
     var P = (typeof PATH !== "undefined" && PATH && PATH.subjects) ? PATH : null;
     var pi = P ? pathIndexOf(sid) : -1;
     if (pi >= 0) {
       var p = P.subjects[pi], st = p.stages || [], gi, pts, ks, kid2, kp2, added = 0;
-      for (gi = 0; gi < st.length && added < TD_NEW_MAX; gi++) {
-        pts = st[gi].pts || [];
-        for (j = 0; j < pts.length && added < TD_NEW_MAX; j++) {
-          ks = pts[j].k || [];
-          for (k = 0; k < ks.length && added < TD_NEW_MAX; k++) {
-            kid2 = ks[k];
-            if (pathStateOf(sid, kid2) !== "new") continue;
-            if (isCountedDoneOf(sid, kid2)) continue;
-            n = (byKp[kid2] || []).length;
-            if (!n) continue;
-            kp2 = qzKpOf(sub, kid2);
-            if (!kp2) continue;
-            out.fresh.push({
-              kid: kid2, name: kp2.name || kid2, section: kp2.section || "", lv: kp2.level || "", n: n,
-              why: "第 " + (st[gi].no || (gi + 1)) + " 段「" + (st[gi].t || "") + "」· 还没开始",
-              tag: "推进"
-            });
-            added++;
+      var pass, pAdd, mt2, seg;
+      for (pass = 0; pass < 2 && added < TD_NEW_MAX; pass++) {
+        pAdd = 0;
+        for (gi = 0; gi < st.length && added < TD_NEW_MAX; gi++) {
+          pts = st[gi].pts || [];
+          for (j = 0; j < pts.length && added < TD_NEW_MAX; j++) {
+            ks = pts[j].k || [];
+            for (k = 0; k < ks.length && added < TD_NEW_MAX; k++) {
+              if (pass === 1 && pAdd >= TD_PART_MAX) break;
+              kid2 = ks[k];
+              mt2 = qzMasteryOf(sid, kid2);
+              if (!mt2 || !mt2.total) continue;
+              if (isCountedDoneOf(sid, kid2)) continue;
+              if (pass === 0) { if (mt2.done > 0) continue; }
+              else { if (mt2.tier.key !== "partial") continue; }
+              n = (byKp[kid2] || []).length;
+              if (!n) continue;
+              kp2 = qzKpOf(sub, kid2);
+              if (!kp2) continue;
+              seg = "第 " + (st[gi].no || (gi + 1)) + " 段「" + (st[gi].t || "") + "」· ";
+              out.fresh.push({
+                kid: kid2, name: kp2.name || kid2, section: kp2.section || "", lv: kp2.level || "", n: n,
+                why: pass === 0 ? (seg + "还没开始")
+                                : (seg + "已刷 " + mt2.done + "/" + mt2.total + " 题，还剩 " + (mt2.total - mt2.done) + " 题"),
+                tag: "推进",
+                part: pass === 1
+              });
+              added++;
+              if (pass === 1) pAdd++;
+            }
           }
         }
       }
