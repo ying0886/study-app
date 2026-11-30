@@ -3,9 +3,36 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.43.0
+  APP_VERSION: 4.45.0
   DATA_VERSION: 2026-11-25
-  本次变更: （4.43.0）新增「科目归档」，并把新大学化学归档——
+  本次变更: （4.45.0）借思源笔记的四个点补「反链 + 价值层 + 四档评分」，题库一条没动——
+            ①反链：知识点卡片新增「被引用 N 处」，把 network / links / assoc / 学习路径的入边反过来列出来，
+              chip 可跳转；全库 354 点共 1587 条结构化入边、331 处路径点名，13 个点只有路径点名、没有前置或对比边。
+              只认结构化边，不做中文「提及」；assoc 的 rev 反向记录不计入，否则一对易混算两处。
+            ②今日路线的补漏排序乘一个价值层（0.8–1.5）：枢纽度（入边按本科目 P90 归一）0.40、
+              结构性错因（概念/边界，不含步骤/计算/审题）0.35、已掌握但久未碰 0.25。
+              用乘法不用加法——只调顺序不改档次，补漏仍排在复习之前；枢纽点在理由里直说「被引 N 处」。
+            ③四档评分：答错＝Again（s×0.3，原有）、蒙对＝Again（读时×0.45）、迟疑＝Hard（读时×0.65）、
+              客观题 8 秒内答对＝Easy（写入时 gain+0.15）。蒙对/迟疑改成读时折算，可撤销、不会乘两次变假难度。
+            ④错题复用：考点错题按「未改正 → 结构性错因 → 最近错」排序，同类错因连着做；
+              错 2 次以上才改对的点在今日路线标「易反复」。
+            ⑤未动：题库 1782 题、判分口径、掌握度六档与分数、遗忘曲线公式、快照 schema 2、讲义/公式/英语/CAD。
+            ⑥自测 _tmp/kg-val-test.mjs：入边数与手算一致、P90 归一不越界、价值层夹在 0.8–1.5、四档折算可逆、无未捕获异常。
+  上次变更: （4.44.0）大学英语模块改造：从「四个并列视图」改成「先给动作、再给背景」——
+            ①题型地图变落地页：顶部「今日三件事」（背诵 10 张 / 复盘 5 题 / 精听 5 句，约 1 小时），
+              下面是 30 天冲刺板——一天三格全做才算完成一天，起算日由第一次记录自动定，连续天数自动算。
+            ②「30 天板」按每天固定三段式排，不是一次刷一整套：原配比「真题 15 + 错题 10 + 精听 35」
+              换成题库里真能做的三件事，并在卡里说明为什么这么换。
+            ③听力页顶部加「5 分钟预读」清单（5 条，勾选按天存、第二天自动清零）与四原则说明；
+              方法整理自公开视频笔记，其中「概率原则」明确标成兜底，不当策略。
+            ④复盘 20 题答错后可标 4 类错因（词不认识 / 连读没听出 / 同义替换没反应 / 走神漏听），
+              页面顶部汇总「我的失分在哪」并给出对应改法——错题分析从「记住这题」变成「知道错在哪」。
+            ⑤背诵检查：认读按 1–4 选、填空 Enter 交卷、默写 Ctrl+Enter；桌面自动聚焦输入框；
+              三个模式标签带题量，卡片头显示组内过关数；讲义 track 上也标了「已做/共几题」。
+            ⑥兼容：四个 tab 名称、三种判定口径、review.eng.v1 的全部旧字段、__reviewEng 原有出口一律未动；
+              新增字段（daily.c|q|s、plan、pre、lis.why）全部可选，老记录读出来就是 0，不升 schema、不进快照。
+            ⑦自测 _tmp/eng-daily-test.mjs：三件事计数、30 天打卡、预读按天重置、错因落盘与分布、键盘作答、无未捕获异常。
+  上次变更: （4.43.0）新增「科目归档」，并把新大学化学归档——
             ①归档只是收起：科目栏、总览、全局搜索里不再出现，知识点、题库（202 题）、刷题记录、笔记一条不删，刷题统计照旧算。
             ②入口在 ⋯ → 资料 → 科目归档，每科一行，已归档的显示「恢复」，点一下原样回来；英语 / CAD 自学入口不参与归档。
             ③判定优先本机覆盖（review.archived.v1）再退到 subjects.json 的 archived 字段：化学默认归档，换设备仍是归档，单机可随时恢复。
@@ -1743,7 +1770,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.43.0">
+<meta name="app-version" content="4.45.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -4859,7 +4886,9 @@
   .cadgo:hover{background:var(--card)}
   .cadgo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .eng{max-width:820px;margin:0 auto;padding:2px 0 48px}
-  .engtabs{display:flex;gap:4px;margin:10px 0 14px;padding-left:6px;border-bottom:1px solid var(--line)}
+  .engtabs{display:flex;gap:4px;margin:10px 0 14px;padding-left:6px;border-bottom:1px solid var(--line);
+           overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .engtabs::-webkit-scrollbar{display:none}
   .engtab{
     appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;
     color:var(--ink2);font:inherit;font-size:14px;padding:8px 12px;min-height:44px;cursor:pointer;
@@ -5015,8 +5044,96 @@
   .engadjlab{font-size:12px;color:var(--ink2);min-width:52px}
   .engadj .btn{flex:0 0 auto;padding:5px 10px;font-size:12.5px;min-height:36px}
   .engadjval{margin-left:auto;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+  /* ---------- 英语 4.44.0：今日三件事 / 30 天冲刺 / 预读 / 错因 ----------
+     沿用纸质手册那套：黑白灰打底，只把「已完成」放到 accent 上；
+     层级靠字号、粗细、留白，不靠多上颜色——转灰度后仍能分出一二三级就对了。 */
+  .engeyebrow{font-size:11px;letter-spacing:.14em;color:var(--ink2);margin:0 0 10px;font-weight:600}
+  .engtrio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .engcell{border:1px solid var(--line);border-radius:6px;padding:12px 12px 8px;background:var(--bg2)}
+  .engcell.done{border-color:var(--accent);background:var(--accentBg)}
+  .engclab{display:block;font-size:11.5px;color:var(--ink2);letter-spacing:.04em}
+  .engcell b{display:block;font-size:24px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums;margin:3px 0 0;color:var(--ink)}
+  .engcell b small{font-size:12px;color:var(--ink2);font-weight:400;margin-left:2px}
+  .engcell.done b{color:var(--accent)}
+  .engcbar{display:block;height:3px;border-radius:2px;background:var(--line);margin:9px 0 0;overflow:hidden}
+  .engcbar em{display:block;height:100%;width:0;background:var(--accent)}
+  .engcgo{
+    display:block;width:100%;margin:9px 0 0;padding:7px 0 0;border:0;border-top:1px solid var(--line);
+    background:transparent;color:var(--ink2);font:inherit;font-size:12px;text-align:left;cursor:pointer;
+  }
+  .engcell.done .engcgo{color:var(--accent)}
+  .engcgo:hover{color:var(--ink)}
+  .engcgo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .engplanhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+  .engplanhead .engeyebrow{margin:0}
+  .engplanhead .engplanstat{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+  .enggrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+  .engday{position:relative;height:30px;border:1px solid var(--line);border-radius:3px;background:var(--card);overflow:hidden}
+  .engday span{position:relative;z-index:1;display:block;padding:5px 0 0;text-align:center;font-size:10.5px;line-height:1;color:var(--ink2);font-variant-numeric:tabular-nums}
+  /* 三个点分别对应背诵 / 复盘 / 精听：空心没做、半透明做了一部分、实心达标 */
+  .engdots{position:absolute;left:0;right:0;bottom:5px;display:flex;justify-content:center;gap:4px;z-index:1}
+  .engdots em{display:block;width:5px;height:5px;border-radius:50%;background:var(--line2)}
+  .engdots em.part{background:var(--accent);opacity:.55}
+  .engdots em.on{background:var(--accent);opacity:1}
+  .engday.full{background:var(--accentBg);border-color:var(--accent)}
+  .engday.full span{color:var(--accent);font-weight:600}
+  .engday.today{outline:1px solid var(--ink);outline-offset:0}
+  .engpre{list-style:none;margin:2px 0 0;padding:0}
+  .engpre li{margin:0}
+  .engpreb{
+    display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:transparent;
+    font:inherit;font-size:13px;line-height:1.7;color:var(--ink);padding:7px 4px;border-radius:4px;cursor:pointer;min-height:40px;
+  }
+  .engpreb:hover{background:var(--chip)}
+  .engpreb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .engpreb i{position:relative;flex:0 0 16px;height:16px;margin-top:3px;border:1px solid var(--line2);border-radius:3px;background:var(--card)}
+  .engpreb[aria-pressed="true"] i{border-color:var(--accent);background:var(--accent)}
+  .engpreb[aria-pressed="true"] i::after{
+    content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;
+    border:solid var(--accentInk);border-width:0 2px 2px 0;transform:rotate(42deg);
+  }
+  .engpreb[aria-pressed="true"] span{color:var(--ink2)}
+  .engprhint{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 0;font-size:12px;color:var(--ink2)}
+  .engrules{list-style:none;counter-reset:er;margin:4px 0 0;padding:0}
+  .engrules li{position:relative;padding:9px 0 9px 27px;font-size:13px;line-height:1.7;border-top:1px dashed var(--line)}
+  .engrules li:first-child{border-top:0}
+  .engrules li::before{
+    counter-increment:er;content:counter(er);position:absolute;left:0;top:10px;
+    width:18px;height:18px;border-radius:50%;background:var(--chip);color:var(--ink2);
+    font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;
+  }
+  .engrules b{font-weight:600;color:var(--ink)}
+  .engsrc{font-size:11.5px;color:var(--ink2);margin:10px 0 0;line-height:1.7}
+  .engwhybox{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:12px 14px;margin:0 0 12px}
+  .engwhybox .engeyebrow{margin:0 0 6px}
+  .engwhyrow{display:flex;align-items:center;gap:8px;margin:5px 0 0;font-size:12.5px}
+  .engwhyrow em{flex:0 0 92px;font-style:normal;color:var(--ink2)}
+  .engwhybar{flex:1 1 auto;height:5px;border-radius:3px;background:var(--barBg);overflow:hidden}
+  .engwhybar i{display:block;height:100%;width:0;background:var(--warn)}
+  .engwhyrow b{flex:0 0 20px;text-align:right;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink2)}
+  .engwhysel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 0}
+  .engwhysel .lab{font-size:12px;color:var(--ink2)}
+  .engwhychip{
+    appearance:none;background:transparent;border:1px solid var(--line2);border-radius:999px;
+    padding:5px 11px;font:inherit;font-size:12px;color:var(--ink2);cursor:pointer;min-height:32px;
+  }
+  .engwhychip:hover{background:var(--chip)}
+  .engwhychip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .engwhychip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accentBg);font-weight:600}
+  .engtgd{margin-left:6px;font-size:10.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+  .engtrack[aria-pressed="true"] .engtgd{color:inherit}
   @media (max-width:560px){
     .engadj .btn{min-height:40px}
+    .engtrio{gap:6px}
+    .engcell{padding:10px 10px 6px}
+    .engcell b{font-size:20px}
+    .engday{height:26px}
+    .engdots{bottom:4px;gap:3px}
+    .engdots em{width:4px;height:4px}
+    .engday span{padding:4px 0 0;font-size:10px}
+    .engwhyrow em{flex:0 0 80px}
+    .engprhint{flex-wrap:wrap}
+    .engprhint span{flex:1 1 100%}
   }
   @media (max-width:560px){
     .eng{padding:0 0 40px}
@@ -42757,7 +42874,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.43.0";
+  var APP_VERSION = "4.45.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -43940,6 +44057,11 @@
       var nbx = buildNetwork(k);
       if (nbx) body.appendChild(nbx);
     }
+    /* [kg] 反链：网络回答「我指向谁」，这里回答「谁指向我」。放同一区，读的时候一进一出成对 */
+    if (!rcl) {
+      var kbx = buildBacklinks(k);
+      if (kbx) body.appendChild(kbx);
+    }
     /* [assoc] 易混对比：紧跟在「知识网络」之后——网络回答「和谁有关」，这里回答「差在哪」 */
     var asbx = buildAssoc(k);
     if (asbx) body.appendChild(asbx);
@@ -44099,6 +44221,53 @@
       box.appendChild(line);
     });
     if (!box.childNodes.length) return null;
+    f.appendChild(box);
+    return f;
+  }
+
+  /* [kg] 反链：把「出边」反过来看一遍。孤立点不是错误，但它说明这一点在网络里没有归属，
+     补一条前置/对比边，比再补三道题便宜。 */
+  function buildBacklinks(k) {
+    var list = kgBackOf(k.id), paths = kgPathRefs(k.id), i, one, target;
+    if (!list.length && !paths.length) return null;
+    var f = el("div", "field");
+    f.appendChild(txt("span", "k", "被引用 " + (list.length + paths.length) + " 处"));
+    var box = el("div", "netbox");
+    if (list.length) {
+      var line = el("div", "netline");
+      line.appendChild(txt("span", "netlab", "引用方："));
+      /* 先按「前置/后续/对比/关联」分组，同组内按 kid 稳定排序，避免每次刷新顺序乱跳 */
+      var ORDER = { "前置": 1, "后续": 2, "对比": 3, "关联": 4 };
+      var arr = list.slice();
+      arr.sort(function (a, b) {
+        var da = ORDER[a.kind] || 9, db = ORDER[b.kind] || 9;
+        if (da !== db) return da - db;
+        return a.kid < b.kid ? -1 : (a.kid > b.kid ? 1 : 0);
+      });
+      /* 不逐个标类型（一屏十几个 chip 会糊），只把类型放进 title，hover 才看 */
+      for (i = 0; i < arr.length; i++) {
+        target = findPointIn(arr[i].sid, arr[i].kid);
+        if (!target) continue;
+        one = refChip(arr[i].kid, target.name);
+        one.title = arr[i].kind + "：" + arr[i].kid + " " + target.name;
+        line.appendChild(one);
+      }
+      box.appendChild(line);
+    }
+    if (paths.length) {
+      var pline = el("div", "netline");
+      pline.appendChild(txt("span", "netlab", "学习路径："));
+      var seen = {}, shown = 0;
+      for (i = 0; i < paths.length && shown < 3; i++) {
+        var pk = paths[i].sid + "#" + (paths[i].no || "");
+        if (seen[pk]) continue;
+        seen[pk] = 1;
+        shown++;
+        pline.appendChild(txt("span", "refchip-name", "第 " + (paths[i].no || "?") + " 段「" + (paths[i].t || "") + "」"));
+      }
+      if (paths.length > shown) pline.appendChild(txt("span", "refchip-name", "等 " + paths.length + " 处"));
+      box.appendChild(pline);
+    }
     f.appendChild(box);
     return f;
   }
@@ -44581,9 +44750,7 @@
     if (ok) { e.ok = (e.ok || 0) + 1; e.streak = (e.streak || 0) + 1; }
     else { e.streak = 0; }
     o.cards[id] = e;
-    var k = engDayKey();
-    if (o.daily.d !== k) { o.daily.d = k; o.daily.n = 0; }
-    o.daily.n = (o.daily.n || 0) + 1;
+    engDailyTouch(o, "c");
     engSave(o);
     var currentCard = engCardNow();
     if (ENG_ST.view === "recite" && !ENG_ST.sessionDone && currentCard && currentCard.id === id) {
@@ -44615,6 +44782,157 @@
     return out;
   }
 
+  /* ---------- 每日三段式与 30 天冲刺（4.44.0）----------
+     灵感来自「四六级听力 30 天」那套方法：每天固定成三段时间，而不是一次刷一整套。
+     这里落成三件事——背诵 10 张 / 复盘 5 题 / 精听 5 句，约合 1 小时。
+     记录只往 review.eng.v1 里加子树（daily.c|q|s、plan、pre、lis.why），
+     不新增存储键、不升 schema、不进同步快照，与 lec / lisAdj 同一口径。 */
+  var ENG_GOAL = { c: 10, q: 5, s: 5 };
+  var ENG_PLAN_DAYS = 30;
+  var ENG_WHY = ["词不认识", "连读没听出", "同义替换没反应", "走神漏听"];
+
+  function engDayStr(t) {
+    var d = new Date(t);
+    return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  }
+  function engDayNum(k) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(k || ""));
+    if (!m) return null;
+    return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+  }
+  function engDayDiff(a, b) {
+    var x = engDayNum(a), y = engDayNum(b);
+    if (x == null || y == null) return 0;
+    return Math.round((y - x) / 86400000);
+  }
+  function engToday() {
+    var o = engRecs(), d = o.daily || {};
+    if (d.d !== engDayKey()) return { c: 0, q: 0, s: 0, n: 0 };
+    return { c: d.c || 0, q: d.q || 0, s: d.s || 0, n: d.n || 0 };
+  }
+  function engPlanOf(o) {
+    if (!o.plan || typeof o.plan !== "object") o.plan = {};
+    if (typeof o.plan.start !== "string") o.plan.start = "";
+    if (!o.plan.days || typeof o.plan.days !== "object") o.plan.days = {};
+    return o.plan;
+  }
+  function engPlanTouch(o, k) {
+    var p = engPlanOf(o), idx, d = o.daily || {};
+    /* 只做了讲义案例时不起算：30 天板只认背诵 / 复盘 / 精听三件事 */
+    if (!(d.c || d.q || d.s)) return;
+    if (!p.start) p.start = k;
+    idx = engDayDiff(p.start, k);
+    if (idx < 0 || idx >= ENG_PLAN_DAYS) return;
+    p.days[k] = { c: d.c || 0, q: d.q || 0, s: d.s || 0 };
+  }
+  /* 当日记录的「唯一写入口」：先归零跨天，再加计数，最后把当天进度抄进 plan。
+     背诵卡、复盘题、精听句都走这里，免得三处各写一遍跨天判断（以前就是三份拷贝）。 */
+  function engDailyTouch(o, kind) {
+    var k = engDayKey(), d = o.daily;
+    if (!d || typeof d !== "object") d = o.daily = { d: k, n: 0, c: 0, q: 0, s: 0 };
+    if (d.d !== k) { d.d = k; d.n = 0; d.c = 0; d.q = 0; d.s = 0; }
+    if (d.c == null) d.c = 0;
+    if (d.q == null) d.q = 0;
+    if (d.s == null) d.s = 0;
+    d.n = (d.n || 0) + 1;
+    if (kind === "c" || kind === "q" || kind === "s") d[kind]++;
+    engPlanTouch(o, k);
+  }
+  function engPlanMet(rec) {
+    if (!rec) return 0;
+    var n = 0;
+    if ((rec.c || 0) >= ENG_GOAL.c) n++;
+    if ((rec.q || 0) >= ENG_GOAL.q) n++;
+    if ((rec.s || 0) >= ENG_GOAL.s) n++;
+    return n;
+  }
+  function engPlanStat(p, dk) {
+    var base = engDayNum(p.start), i, met, full = 0, run = 0;
+    var idx = p.start ? engDayDiff(p.start, dk) : 0;
+    if (idx < 0) idx = 0;
+    if (base == null) return { idx: 0, full: 0, run: 0 };
+    for (i = 0; i < ENG_PLAN_DAYS; i++) {
+      met = engPlanMet(p.days[engDayStr(base + i * 86400000)]);
+      if (met === 3) full++;
+    }
+    /* 连续天数：从今天往回数；今天还没做完就从昨天起算，不算断 */
+    var from = Math.min(ENG_PLAN_DAYS - 1, idx);
+    for (i = from; i >= 0; i--) {
+      met = engPlanMet(p.days[engDayStr(base + i * 86400000)]);
+      if (met < 3) {
+        if (i === from) continue;
+        break;
+      }
+      run++;
+    }
+    return { idx: idx, full: full, run: run };
+  }
+
+  var ENG_PRE = [
+    "写作结束后剩下的 5 分钟，先把听力选项整体扫一遍。",
+    "名词双圈、动词单圈：名词几乎不会被替换，是最稳的定位词。",
+    "生词拆音节猜发音（com-ple-ment），听到时才对得上。",
+    "由选项里的关键词反推主题（white flowers → 植物学）。",
+    "播放报题号时立刻预读下一篇，不回头纠结刚做完的题。"
+  ];
+  function engPreState() {
+    var o = engRecs(), d = engDayKey(), p = o.pre, n = 0, k;
+    if (!p || typeof p !== "object" || p.d !== d || !p.v || typeof p.v !== "object") return { n: 0, on: {} };
+    for (k in p.v) {
+      if (!Object.prototype.hasOwnProperty.call(p.v, k)) continue;
+      if (p.v[k]) n++;
+    }
+    return { n: n, on: p.v };
+  }
+  function engPreToggle(i) {
+    var o = engRecs(), d = engDayKey();
+    if (!o.pre || typeof o.pre !== "object" || o.pre.d !== d) o.pre = { d: d, v: {} };
+    if (!o.pre.v || typeof o.pre.v !== "object") o.pre.v = {};
+    if (o.pre.v[i]) delete o.pre.v[i]; else o.pre.v[i] = 1;
+    engSave(o);
+    return engPreState();
+  }
+
+  function engLisWhySet(id, idx) {
+    var o = engRecs(), k = "lis#" + id, e = o.lis && o.lis[k];
+    if (!e) return;
+    e.why = idx;
+    engSave(o);
+  }
+  function engLisWhyCount() {
+    var o = engRecs(), out = [0, 0, 0, 0], items = engLisItems(), i, e;
+    for (i = 0; i < items.length; i++) {
+      e = o.lis && o.lis["lis#" + items[i].id];
+      if (e && typeof e.why === "number" && out[e.why] != null) out[e.why]++;
+    }
+    return out;
+  }
+
+  function engGroupDone(g) {
+    var o = engRecs(), i, c, e, n = 0, all = 0;
+    for (i = 0; i < ENG_D.cards.length; i++) {
+      c = ENG_D.cards[i];
+      if (c.g !== g) continue;
+      all++;
+      e = o.cards[c.id];
+      if (e && (e.streak || 0) >= 2) n++;
+    }
+    return { n: n, all: all };
+  }
+
+  /* 桌面端自动把光标放进输入框；手机上不抢焦点（会顶出键盘挡住卡片） */
+  function engFine() {
+    try { return !(window.matchMedia && window.matchMedia("(pointer:coarse)").matches); } catch (e) { return true; }
+  }
+  function engAutoFocus() {
+    var h = byId("engBody");
+    if (!h) return;
+    try { if (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) return; } catch (e) {}
+    var n = h.querySelector(".engin, .engta");
+    if (!n || n.disabled) return;
+    try { n.focus({ preventScroll: true }); } catch (e2) { try { n.focus(); } catch (e3) {} }
+  }
+
   function engShuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
@@ -44633,6 +44951,17 @@
     }
     out.sort(function (a, b) { return engRate(a.id, recs) - engRate(b.id, recs); });
     return out;
+  }
+  function engModeCount(mode) {
+    var n = 0, i, c;
+    for (i = 0; i < ENG_D.cards.length; i++) {
+      c = ENG_D.cards[i];
+      if (mode === "read" && c.type !== "term") continue;
+      if (mode === "blank" && !c.blank) continue;
+      if (mode === "write" && c.type !== "sentence") continue;
+      n++;
+    }
+    return n;
   }
   function engBuild() {
     ENG_ST.queue = engPool(ENG_ST.mode);
@@ -44714,8 +45043,151 @@
 
   function engSub(el0, s) { el0.appendChild(txt("p", "engsub", s)); return el0; }
 
+  /* ---------- 题型地图（英语落地页）----------
+     4.44.0 起它先回答「今天做什么」：三件事 + 30 天板，再往下列卷面分值。
+     顺序反过来过——先给动作，再给背景；刚打开的人不需要先读 4 个 Part 的分值。 */
+  function engTodayCell(label, val, goal, unit, todo, fn) {
+    var done = val >= goal;
+    var cell = el("div", "engcell" + (done ? " done" : ""));
+    cell.appendChild(txt("span", "engclab", label));
+    var b = el("b");
+    b.appendChild(document.createTextNode(String(Math.min(val, goal))));
+    b.appendChild(txt("small", "", "/" + goal + " " + unit));
+    cell.appendChild(b);
+    var bar = el("i", "engcbar"), fill = el("em");
+    fill.style.width = Math.min(100, Math.round(val / goal * 100)) + "%";
+    bar.appendChild(fill);
+    cell.appendChild(bar);
+    var go = txt("button", "engcgo", done ? "再做一轮" : todo);
+    go.type = "button";
+    go.addEventListener("click", fn);
+    cell.appendChild(go);
+    return cell;
+  }
+
   function engViewMap(host) {
-    var sw = el("div", "engpapers"), i;
+    var s = engSum(), t = engToday(), i;
+
+    /* ① 今日三件事：只认今天写下的记录，跨天自动归零 */
+    var tb = el("div", "engbox");
+    tb.appendChild(txt("p", "engeyebrow", "今日三件事 · 约 1 小时"));
+    var trio = el("div", "engtrio");
+    trio.appendChild(engTodayCell("背诵", t.c, ENG_GOAL.c, "张", "背 " + Math.max(0, ENG_GOAL.c - t.c) + " 张", function () {
+      ENG_ST.view = "recite"; ENG_ST.mode = "read"; engBuild();
+      ENG_ST.queue = ENG_ST.queue.slice(0, ENG_GOAL.c); engRender();
+    }));
+    trio.appendChild(engTodayCell("复盘", t.q, ENG_GOAL.q, "题", "复盘 " + Math.max(0, ENG_GOAL.q - t.q) + " 题", function () {
+      ENG_ST.view = "listen"; ENG_ST.lisTab = "quiz"; engRender();
+    }));
+    trio.appendChild(engTodayCell("精听", t.s, ENG_GOAL.s, "句", "精听 " + Math.max(0, ENG_GOAL.s - t.s) + " 句", function () {
+      ENG_ST.view = "listen"; ENG_ST.lisTab = "play"; engRender();
+    }));
+    tb.appendChild(trio);
+    var left = (t.c >= ENG_GOAL.c ? 0 : 1) + (t.q >= ENG_GOAL.q ? 0 : 1) + (t.s >= ENG_GOAL.s ? 0 : 1);
+    var hint = el("p", "engsub");
+    hint.style.margin = "10px 0 0";
+    hint.textContent = left
+      ? "还差 " + left + " 项。精听要先在「听力精听」里选一个 MP3；没有音频也能先做背诵和复盘。"
+      : "三件都做完了。今天就停在这——疲劳战只会让第二天一个字都听不进去。";
+    tb.appendChild(hint);
+    host.appendChild(tb);
+
+    /* ② 30 天冲刺板：一天三格全做才算「完成一天」，起算日由第一次记录自动定 */
+    var pb = el("div", "engbox");
+    var pl = engPlanOf(engRecs()), dk = engDayKey(), ps = engPlanStat(pl, dk);
+    var base = engDayNum(pl.start);
+    var head = el("div", "engplanhead");
+    head.appendChild(txt("p", "engeyebrow", "听力 30 天冲刺"));
+    head.appendChild(txt("span", "engplanstat",
+      !pl.start ? "还没起算"
+        : ps.idx >= ENG_PLAN_DAYS ? "30 天已跑完 · 完成 " + ps.full + " 天"
+        : "第 " + (ps.idx + 1) + " / 30 天 · 完成 " + ps.full + " 天 · 连续 " + ps.run + " 天"));
+    pb.appendChild(head);
+
+    var grid = el("div", "enggrid"), dayKeys = ["c", "q", "s"], dj;
+    var dayInfo = txt("p", "engsrc", "点任意一格，看那天背诵 / 复盘 / 精听各做了多少。");
+    dayInfo.style.margin = "6px 0 0";
+    for (i = 0; i < ENG_PLAN_DAYS; i++) {
+      (function (idx) {
+      var cell = el("div", "engday");
+      var k = base == null ? "" : engDayStr(base + idx * 86400000);
+      var rec = k ? pl.days[k] : null;
+      var dnum = 0;
+      if (rec) {
+        if ((rec.c || 0) >= ENG_GOAL.c) dnum++;
+        if ((rec.q || 0) >= ENG_GOAL.q) dnum++;
+        if ((rec.s || 0) >= ENG_GOAL.s) dnum++;
+      }
+      if (dnum === 3) cell.className += " full";
+      if (idx === ps.idx) cell.className += " today";
+      cell.appendChild(txt("span", "", String(idx + 1)));
+      var dots = el("div", "engdots");
+      for (dj = 0; dj < 3; dj++) {
+        var dt = el("em");
+        var v = rec ? (rec[dayKeys[dj]] || 0) : 0;
+        if (v >= ENG_GOAL[dayKeys[dj]]) dt.className = "on";
+        else if (v > 0) dt.className = "part";
+        dots.appendChild(dt);
+      }
+      cell.appendChild(dots);
+      cell.title = k
+        ? (k + " · 背诵 " + (rec ? rec.c || 0 : 0) + " 张 · 复盘 " + (rec ? rec.q || 0 : 0) + " 题 · 精听 " + (rec ? rec.s || 0 : 0) + " 句")
+        : ("第 " + (idx + 1) + " 天");
+      /* 手机上没有 hover，点一下把当天的明细写到格子下面 */
+      cell.addEventListener("click", function () {
+        dayInfo.textContent = !k ? ("第 " + (idx + 1) + " 天还没到")
+          : !rec ? (k + " · 这天没有记录")
+          : (k + " · 背诵 " + (rec.c || 0) + " 张 · 复盘 " + (rec.q || 0) + " 题 · 精听 " + (rec.s || 0) + " 句");
+      });
+      grid.appendChild(cell);
+      })(i);
+    }
+    pb.appendChild(grid);
+    pb.appendChild(dayInfo);
+    pb.appendChild(txt("p", "engsrc", "每格三个点，从左到右是背诵 / 复盘 / 精听：灰色＝没做，半透明＝做了一部分，实色＝达标；三项都达标，整格变绿。"));
+
+    var pfoot = el("div", "engprhint");
+    pfoot.appendChild(txt("span", "", pl.start ? "起算日 " + pl.start + " · 按自然日排，断一天不顺延" : "做完今天任意一项就自动起算"));
+    if (pl.start) {
+      var rs = txt("button", "btn small", "重新起算");
+      rs.type = "button";
+      rs.title = "只清 30 天板的打卡，不动背诵、复盘与精听记录";
+      rs.addEventListener("click", function () {
+        if (!window.confirm("重新起算只清空 30 天板的打卡，背诵与复盘记录都保留。继续？")) return;
+        var o = engRecs();
+        delete o.plan;
+        engSave(o);
+        engRender();
+      });
+      pfoot.appendChild(rs);
+    }
+    pb.appendChild(pfoot);
+
+    var det = el("details");
+    det.appendChild(txt("summary", "", "这 30 天为什么这么排？"));
+    var rl = el("ul", "engrules");
+    var rules = [
+      ["预读", "两次机会：写作结束后剩的 5 分钟，和录音报题号的那几秒。名词双圈、动词单圈——名词几乎不会被替换，是最稳的定位词；生词拆音节猜发音，再由选项关键词反推主题。"],
+      ["所听即所选", "选项里的名词或动词被原文直接念到，就选它，不再额外推导；反过来说，没听到的不要硬蒙，每个答案都要有原文依据。"],
+      ["顺序原则", "题号和录音顺序严格同步。第 2 题没跟上、第 3 题已经开始念了，就弃掉第 2 题，立刻预读第 4 题——别为一题拖垮三题。"],
+      ["概率原则", "统计已做题里 A、B、C、D 各出现几次，来不及的题全选出现最少的那个。它只是兜底：四六级答案只是近似均衡，不要当策略。"]
+    ];
+    for (i = 0; i < rules.length; i++) {
+      var li = el("li");
+      li.appendChild(txt("b", "", rules[i][0] + "："));
+      li.appendChild(document.createTextNode(rules[i][1]));
+      rl.appendChild(li);
+    }
+    det.appendChild(rl);
+    det.appendChild(txt("p", "engsrc",
+      "每天 1 小时的原始配比是「真题 15 分钟 + 错题分析 10 分钟 + 精听模仿 35 分钟」，"
+      + "这里换成背诵 / 复盘 / 精听三件事，因为题库里没有成套真题音频。"
+      + "方法整理自公开视频笔记，属经验方法，不是官方考纲。"));
+    pb.appendChild(det);
+    host.appendChild(pb);
+
+    /* ③ 卷面分值（原样保留：这是「分在哪」的事实部分） */
+    var sw = el("div", "engpapers");
     for (i = 0; i < ENG_D.papers.length; i++) {
       (function (pp) {
         var b = txt("button", "engpaper", pp.name);
@@ -44763,40 +45235,24 @@
     box.appendChild(ul);
     host.appendChild(box);
 
-    var tb = el("div", "engbox");
-    tb.appendChild(txt("h3", "", "三条最该记住的"));
+    var tb2 = el("div", "engbox");
+    tb2.appendChild(txt("h3", "", "三条最该记住的"));
     var tl = el("ul", "englist warn");
     for (i = 0; i < p.traps.length; i++) tl.appendChild(txt("li", "", p.traps[i]));
-    tb.appendChild(tl);
+    tb2.appendChild(tl);
     var kv = el("p", "engkv");
     kv.appendChild(txt("b", "", "做题顺序："));
     kv.appendChild(document.createTextNode(p.order));
-    tb.appendChild(kv);
+    tb2.appendChild(kv);
     var kv2 = el("p", "engkv");
     kv2.appendChild(txt("b", "", "时间："));
     kv2.appendChild(document.createTextNode(p.time));
-    tb.appendChild(kv2);
-    host.appendChild(tb);
-
-    var s = engSum();
-    var nb = el("div", "engbox");
-    nb.appendChild(txt("h3", "", "今天先练这些"));
-    engSub(nb, "队列按正确率从低到高排：没做过和错得多的先出。已过关 " + s.passed + " / " + s.all + " 张，今天练了 " + s.today + " 张。");
-    var acts = el("div", "engacts");
-    var b1 = txt("button", "btn primary", "练 10 张认读");
-    b1.type = "button";
-    b1.addEventListener("click", function () {
-      ENG_ST.view = "recite"; ENG_ST.mode = "read"; engBuild(); ENG_ST.queue = ENG_ST.queue.slice(0, 10); engRender();
-    });
-    acts.appendChild(b1);
-    var b2 = txt("button", "btn", "练 5 张填空");
-    b2.type = "button";
-    b2.addEventListener("click", function () {
-      ENG_ST.view = "recite"; ENG_ST.mode = "blank"; engBuild(); ENG_ST.queue = ENG_ST.queue.slice(0, 5); engRender();
-    });
-    acts.appendChild(b2);
-    nb.appendChild(acts);
-    host.appendChild(nb);
+    tb2.appendChild(kv2);
+    var kv3 = el("p", "engkv");
+    kv3.appendChild(txt("b", "", "已过关："));
+    kv3.appendChild(document.createTextNode(s.passed + " / " + s.all + " 张 · 今天练了 " + s.today + " 张 · 总正确率 " + (s.n ? s.rate + "%" : "—")));
+    tb2.appendChild(kv3);
+    host.appendChild(tb2);
   }
 
   function engStatNode(v, label) {
@@ -44817,9 +45273,8 @@
     e.t = nowMs();
     if (ok) e.ok = (e.ok || 0) + 1;
     o.lec[k] = e;
-    var dk = engDayKey();
-    if (o.daily.d !== dk) { o.daily.d = dk; o.daily.n = 0; }
-    o.daily.n = (o.daily.n || 0) + 1;
+    /* 讲义案例算「今日总练习数」，但不占三件事里的「复盘」格（那是听力的事） */
+    engDailyTouch(o, "");
     engSave(o);
   }
   function engLecSum() {
@@ -44858,10 +45313,21 @@
     if (!tracks.length) { host.appendChild(txt("p", "engsub", "讲义数据未注入。")); return; }
 
     var bar = el("div", "engtracks");
+    /* 每讲的完成度挂在 chip 上：不用点进去才知道哪几讲还没做（4.44.0） */
+    var lrec = engRecs(), ldone = [], j, dn;
+    for (i = 0; i < tracks.length; i++) {
+      dn = 0;
+      for (j = 0; j < tracks[i].cases.length; j++) {
+        var le0 = lrec.lec && lrec.lec[engLecKey(tracks[i].id, j)];
+        if (le0 && le0.n) dn++;
+      }
+      ldone.push(dn);
+    }
     for (i = 0; i < tracks.length; i++) {
       (function (t, idx) {
         var b = txt("button", "engtrack", (idx < 9 ? "0" : "") + (idx + 1) + " " + t.short);
         b.type = "button";
+        b.appendChild(txt("span", "engtgd", ldone[idx] + "/" + t.cases.length));
         b.setAttribute("aria-pressed", idx === ENG_ST.track ? "true" : "false");
         b.addEventListener("click", function () {
           if (ENG_ST.track === idx) return;
@@ -44986,9 +45452,7 @@
     e.t = nowMs();
     if (ok) e.ok = (e.ok || 0) + 1;
     o.lis[k] = e;
-    var dk = engDayKey();
-    if (o.daily.d !== dk) { o.daily.d = dk; o.daily.n = 0; }
-    o.daily.n = (o.daily.n || 0) + 1;
+    engDailyTouch(o, "q");
     engSave(o);
   }
   function engLisSum() {
@@ -45254,9 +45718,10 @@
     return Math.max(en, engStartOf(i) + 0.3);
   }
   /* 跳到第 i 句的开头：起点前留 0.12 秒，避免把句首辅音切掉 */
-  function engJump(i, play) {
+  function engJump(i, play, noCount) {
     var a = ENG_AUDIO, ss = engSents();
     if (!a || !ss.length) return;
+    var prevIdx = ENG_ST.sentIdx;
     if (i < 0) i = 0;
     if (i > ss.length - 1) i = ss.length - 1;
     var prevEn = i > 0 ? engEndOf(i - 1) : 0;
@@ -45268,6 +45733,12 @@
     ENG_ST.jumpAt = Date.now();
     try { a.currentTime = st; } catch (e) {}
     ENG_ST.sentIdx = i;
+    /* 精听句数只记「真的换了一句」：重播本句、边界微调都不算，否则数字会虚高 */
+    if (play && !noCount && i !== prevIdx) {
+      var ro = engRecs();
+      engDailyTouch(ro, "s");
+      engSave(ro);
+    }
     if (play) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
     engPaintNow();
   }
@@ -45286,7 +45757,7 @@
     else o.lisAdj[i] = cur;
     engSave(o);
     engPaintAdj();
-    engJump(i, true);
+    engJump(i, true, true);
   }
   function engAdjReset() {
     var a = ENG_AUDIO;
@@ -45297,7 +45768,7 @@
       engSave(o);
     }
     engPaintAdj();
-    engJump(i, true);
+    engJump(i, true, true);
   }
   function engPaintAdj() {
     var a = ENG_AUDIO;
@@ -45393,6 +45864,45 @@
   function engListenPlayer(host) {
     var L = engLis(), ss = engSents(), a = engAudio();
     if (!a || !ss.length) { host.appendChild(txt("p", "engsub", "播放器数据缺失。")); return; }
+
+    /* ① 预读清单：把「圈名词、抢 5 分钟」从口诀变成今天真做了的一步。
+       勾选按天存（review.eng.v1 的 pre 子树），第二天自动清零。 */
+    var pre = engPreState();
+    var pbox = el("div", "engbox");
+    var phead = el("div", "engplanhead");
+    phead.appendChild(txt("p", "engeyebrow", "听之前 · 5 分钟预读"));
+    var pcnt = txt("span", "engplanstat", pre.n + " / " + ENG_PRE.length);
+    phead.appendChild(pcnt);
+    pbox.appendChild(phead);
+    var plist = el("ul", "engpre"), pi;
+    for (pi = 0; pi < ENG_PRE.length; pi++) {
+      (function (idx) {
+        var li = el("li");
+        var b = el("button", "engpreb");
+        b.type = "button";
+        b.setAttribute("aria-pressed", pre.on[idx] ? "true" : "false");
+        b.appendChild(el("i"));
+        b.appendChild(txt("span", "", ENG_PRE[idx]));
+        b.addEventListener("click", function () {
+          var nx = engPreToggle(idx);
+          b.setAttribute("aria-pressed", nx.on[idx] ? "true" : "false");
+          pcnt.textContent = nx.n + " / " + ENG_PRE.length;
+          phint.textContent = nx.n >= ENG_PRE.length
+            ? "预读做完，开始听——第一遍别暂停，先按考试节奏走一遍。"
+            : "勾完再听。前 15 天先把这一步练成习惯，考场才抢得到那 5 分钟。";
+        });
+        li.appendChild(b);
+        plist.appendChild(li);
+      })(pi);
+    }
+    pbox.appendChild(plist);
+    var phint = txt("p", "engsub", pre.n >= ENG_PRE.length
+      ? "预读做完，开始听——第一遍别暂停，先按考试节奏走一遍。"
+      : "勾完再听。前 15 天先把这一步练成习惯，考场才抢得到那 5 分钟。");
+    phint.style.margin = "8px 0 0";
+    pbox.appendChild(phint);
+    pbox.appendChild(txt("p", "engsrc", "考场四原则（预读 / 所听即所选 / 顺序 / 概率）在「题型地图」的 30 天板里，展开就能看。"));
+    host.appendChild(pbox);
 
     var box = el("div", "engbox");
     box.appendChild(txt("h3", "", "在这一页直接听"));
@@ -45688,6 +46198,32 @@
     if (!L || !items.length) { host.appendChild(txt("p", "engsub", "听力数据未注入。")); return; }
     host.appendChild(txt("p", "engsub", "复盘只看一件事：这句话凭什么被出题。答完会告诉你信号词、考点类型和它在音频里的位置。"));
 
+    /* 错因分布：没有归因数据时整块不出现，免得空表格占地方 */
+    var wc = engLisWhyCount(), wt = 0, wi, tp = 0;
+    for (i = 0; i < wc.length; i++) wt += wc[i];
+    if (wt) {
+      var wbx = el("div", "engwhybox");
+      wbx.appendChild(txt("p", "engeyebrow", "我的失分在哪 · 已归因 " + wt + " 次"));
+      for (i = 0; i < wc.length; i++) {
+        var wrow = el("div", "engwhyrow");
+        wrow.appendChild(txt("em", "", ENG_WHY[i]));
+        var wbar = el("i", "engwhybar"), wfill = el("i");
+        wfill.style.width = Math.round(wc[i] / wt * 100) + "%";
+        wbar.appendChild(wfill);
+        wrow.appendChild(wbar);
+        wrow.appendChild(txt("b", "", String(wc[i])));
+        wbx.appendChild(wrow);
+      }
+      for (i = 1; i < wc.length; i++) if (wc[i] > wc[tp]) tp = i;
+      wbx.appendChild(txt("p", "engsub",
+        "最多的是「" + ENG_WHY[tp] + "」："
+        + (tp === 0 ? "先把这几句里不认识的词挑出来背，比反复听同一段有效。"
+          : tp === 1 ? "问题在语音层，用逐句模式跟读，把连读处慢放拆开。"
+          : tp === 2 ? "原文换了说法你没认出来，复盘时把原文词 → 选项词那组抄一遍。"
+          : "不是听不懂，是注意力断了——每段控制在 3 分钟内，别一口气听半小时。")));
+      host.appendChild(wbx);
+    }
+
     var it = items[ENG_ST.lisPos % items.length];
     var done = ENG_ST.lisDone, pick = ENG_ST.lisPick;
     var cb = el("div", "engcard");
@@ -45733,6 +46269,29 @@
       fb.appendChild(txt("p", "note", "信号词：" + it.sig + "　·　在音频第 " + engMMSS(it.ts) + " 附近"));
       fb.appendChild(txt("p", "note", it.why));
       cb.appendChild(fb);
+
+      /* 答错才问错因：答对的人不需要解释，问他只会分散注意 */
+      if (!ok && pick >= 0) {
+        var lrec0 = engRecs().lis || {}, e0 = lrec0["lis#" + it.id];
+        var curWhy = e0 && typeof e0.why === "number" ? e0.why : -1;
+        var sel = el("div", "engwhysel");
+        sel.appendChild(txt("span", "lab", "错在哪："));
+        for (i = 0; i < ENG_WHY.length; i++) {
+          (function (idx) {
+            var chip = txt("button", "engwhychip", ENG_WHY[idx]);
+            chip.type = "button";
+            chip.setAttribute("aria-pressed", curWhy === idx ? "true" : "false");
+            chip.addEventListener("click", function () {
+              engLisWhySet(it.id, idx);
+              engRender();
+            });
+            sel.appendChild(chip);
+          })(i);
+        }
+        cb.appendChild(sel);
+        cb.appendChild(txt("p", "engsrc", "标一下错因，这页顶部会汇总你最常错在哪一类。"));
+      }
+
       cb.appendChild(engActs([engBtn("下一题", "primary", function () {
         ENG_ST.lisPos++;
         ENG_ST.lisDone = false;
@@ -45784,7 +46343,8 @@
     var seg = el("div", "engseg");
     for (i = 0; i < modes.length; i++) {
       (function (m) {
-        var b = txt("button", "engpaper", m[1]);
+        /* 标签带上题量：一眼知道这一档有多少张，不用点进去数 */
+        var b = txt("button", "engpaper", m[1] + " · " + engModeCount(m[0]));
         b.type = "button";
         b.setAttribute("aria-pressed", ENG_ST.mode === m[0] ? "true" : "false");
         b.addEventListener("click", function () {
@@ -45832,13 +46392,19 @@
     var c = engCardNow();
     if (!c) { host.appendChild(txt("p", "engsub", "这组没有卡片。")); return; }
     var box = el("div", "engcard");
+    var gd = engGroupDone(c.g);
+    box.appendChild(txt("p", "engtip", "第 " + (ENG_ST.pos + 1) + " / " + ENG_ST.queue.length
+      + " 张 · " + c.g + " · 组内 " + gd.n + "/" + gd.all + " 过关"));
     box.appendChild(txt("p", "engcn", c.cn));
-    var meta = "第 " + (ENG_ST.pos + 1) + " / " + ENG_ST.queue.length + " 张 · " + c.g;
-    box.appendChild(txt("p", "engtip", meta));
     if (ENG_ST.mode === "read") engPaintRead(box, c);
     else if (ENG_ST.mode === "blank") engPaintBlank(box, c);
     else engPaintWrite(box, c);
+    if (engFine() && !ENG_ST.done) {
+      box.appendChild(txt("p", "engsrc", ENG_ST.mode === "read" ? "按 1–4 选，答完按 Enter 进下一张"
+        : ENG_ST.mode === "blank" ? "填完按 Enter 交卷" : "写完按 Ctrl + Enter 交卷"));
+    }
     host.appendChild(box);
+    if (!ENG_ST.done) engAutoFocus();
   }
 
   function engBtn(label, cls, fn) {
@@ -45854,7 +46420,7 @@
   }
   function engNextBtn() {
     var last = ENG_ST.pos >= ENG_ST.queue.length - 1;
-    return engBtn(last ? "看本轮小结" : "下一张", "primary", function () {
+    var b = engBtn(last ? "看本轮小结" : "下一张", "primary", function () {
       ENG_ST.pos++;
       ENG_ST.done = false;
       ENG_ST.pick = "";
@@ -45865,6 +46431,8 @@
       }
       engRender();
     });
+    b.setAttribute("data-eng-next", "1");
+    return b;
   }
   function engGiveUp(card) {
     return engBtn("不会，直接看答案", "small", function () {
@@ -45885,8 +46453,9 @@
       for (i = 0; i < engLastOpts.length; i++) if (engLastOpts[i] !== c.en) opts.push(engLastOpts[i]);
     }
     for (i = 0; i < opts.length; i++) {
-      (function (en) {
-        var b = txt("button", "engopt", en);
+      (function (en, nn) {
+        /* 字母前缀与键盘 1–4 对应，扫一眼就知道按哪个键 */
+        var b = txt("button", "engopt", String.fromCharCode(65 + nn) + ". " + en);
         b.type = "button";
         if (done) {
           b.disabled = true;
@@ -45902,7 +46471,7 @@
           });
         }
         box.appendChild(b);
-      })(opts[i]);
+      })(opts[i], i);
     }
     if (done) {
       var good = pick && pick === c.en;
@@ -45987,6 +46556,7 @@
         engMark(c.id, hit === (spell ? 1 : inputs.length));
         engRender();
       });
+      okBtn.setAttribute("data-eng-submit", "1");
       box.appendChild(engActs([okBtn, engGiveUp(c)]));
     }
   }
@@ -46020,6 +46590,7 @@
         engMark(c.id, kws.length > 0 && h / kws.length >= 0.8);
         engRender();
       });
+      okBtn.setAttribute("data-eng-submit", "1");
       box.appendChild(engActs([okBtn, engGiveUp(c)]));
     }
   }
@@ -46043,6 +46614,33 @@
     if (v) v.hidden = true;
     document.body.classList.remove("engmode");
   }
+
+  /* 键盘：认读按 1–4 选，答完按 Enter 下一张；填空 Enter 交卷；
+     默写在 textarea 里用 Ctrl+Enter（裸 Enter 留给换行）。
+     只在英语背诵页生效——刷题页与搜索框的按键一个字都不碰。 */
+  function engKeydown(e) {
+    if (SID !== ENG_SID || !ENG_ST || ENG_ST.view !== "recite" || ENG_ST.sessionDone) return;
+    var body = byId("engBody");
+    if (!body) return;
+    var tag = (e.target && e.target.tagName ? e.target.tagName : "").toLowerCase();
+    if (e.key === "Enter") {
+      var nx = body.querySelector("[data-eng-next]");
+      if (nx && !nx.disabled) { e.preventDefault(); nx.click(); return; }
+      if (ENG_ST.mode === "write" && tag === "textarea" && !e.ctrlKey) return;
+      var sub = body.querySelector("[data-eng-submit]");
+      if (sub && !sub.disabled) { e.preventDefault(); sub.click(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (ENG_ST.mode !== "read") return;
+    if (tag === "input" || tag === "textarea") return;
+    if (e.key >= "1" && e.key <= "4") {
+      var opts = body.querySelectorAll(".engopt");
+      var idx = Number(e.key) - 1;
+      if (opts[idx] && !opts[idx].disabled) { e.preventDefault(); opts[idx].click(); }
+    }
+  }
+  document.addEventListener("keydown", engKeydown);
 
   /* ================= [cad] CAD 自学入口页 ================= */
   /* 课程正文不在这里，只读它写下的 "cad.course.v1"。
@@ -46156,6 +46754,15 @@
     audio: function () { return ENG_AUDIO; },
     lisTab: function (v) { ENG_ST.lisTab = v; ENG_ST.view = "listen"; engRender(); },
     mode: function (m) { ENG_ST.mode = m; engBuild(); engRender(); },
+    /* 每日三段式（4.44.0）：供 _tmp/eng-daily-test.mjs 断言 */
+    today: engToday,
+    goal: function () { return ENG_GOAL; },
+    plan: function () { return engPlanOf(engRecs()); },
+    planStat: function () { return engPlanStat(engPlanOf(engRecs()), engDayKey()); },
+    pre: engPreState,
+    preToggle: function (i) { return engPreToggle(i); },
+    why: engLisWhyCount,
+    whySet: function (id, i) { engLisWhySet(id, i); engRender(); },
     view: function (v) { ENG_ST.view = v; if (v === "recite" && !ENG_ST.queue.length) engBuild(); engRender(); },
     card: function () { return engCardNow(); },
     track: function (i, ci) {
@@ -50440,10 +51047,30 @@
     var s = (right ? 1.35 : 0.35) * Math.pow(1.35, net > 0 ? net : 0) / Math.pow(1.8, w);
     return memClampS(s);
   }
-  function memSOf(rec) {
+  /* [rate] 四档评分（借 riff 的 Again / Hard / Good / Easy，只留能验证的部分）：
+     - 答错 → 写入时 s ×0.3（Again，见 qzMemNext）
+     - 蒙对 → 读时 ×0.45：等于「这次不算数」，但它不毁已有记录，取消标记就恢复
+     - 想了很久 → 读时 ×0.65：想起来过，但没到张口就来（Hard）
+     - 快速答对 → 写入时 gain +0.15（Easy）
+     为什么分成「写时」和「读时」两半：蒙对/迟疑是答完之后才点的，写在 rec.s 里就没法撤销，
+     而且下次作答会拿折过的 s 再算一遍，乘两次就变成假难度。读时折算天然可逆、不会复合。 */
+  var QZ_RATE_HARD = 0.65, QZ_RATE_AGAIN = 0.45;
+  function memRateOf(rec) {
+    if (!rec) return 1;
+    if (qzNum(rec.gz)) return QZ_RATE_AGAIN;
+    if (qzNum(rec.hz)) return QZ_RATE_HARD;
+    return 1;
+  }
+  /* 记录里那一份「原样」稳定度：写入、推导都只认它，折扣一律在读的时候乘 */
+  function memRawS(rec) {
     if (!rec) return null;
     var s = Number(rec.s);
     return (isFinite(s) && s > 0) ? memClampS(s) : memDeriveS(rec);
+  }
+  function memSOf(rec) {
+    var s = memRawS(rec);
+    if (s === null) return null;
+    return memClampS(s * memRateOf(rec));
   }
   function memDOf(rec) {
     var d = Number(rec && rec.d);
@@ -50465,19 +51092,24 @@
   /* 一次作答之后的新稳定度与难度。old 是作答前的记录（第一次做就是 null）。
      答对：增长量跟难度反着走、跟「多久没碰」正着走——R=0.9 时约 +12%，R=0.5 时约 +75%
      （快忘的时候想起来，巩固得最多，这是间隔重复最核心的一条）。
-     答错：稳定度砍到三成、但最多只留 2 天（真的忘了就得重来），难度上调。 */
-  function qzMemNext(old, right, at) {
+     答错：稳定度砍到三成、但最多只留 2 天（真的忘了就得重来），难度上调。
+     [rate] fast=快速答对（Easy）：同样的 R 之下多给 15% 增长、难度多降一点。
+     注意 s0 取「原样」稳定度而不是折过的：折过的写回去，下次再折一次就成了双重折扣。 */
+  function qzMemNext(old, right, at, fast) {
     var now = normT(at) || nowMs();
-    var d0 = memDOf(old), s0 = memSOf(old), n = old ? qzNum(old.n) : 0;
+    var d0 = memDOf(old), s0 = memRawS(old), n = old ? qzNum(old.n) : 0;
     if (!n || !s0) {
       var s1 = right ? Math.max(0.5, 0.9 * (11 - d0) / 4) : 0.35;
+      if (right && fast) s1 = s1 * 1.15;
       return { s: memClampS(s1), d: right ? d0 : Math.min(10, d0 + 0.9) };
     }
-    var R = memR(s0, memDays(old.t, now)), s, d;
+    /* R 用折过的值：蒙对/迟疑过的题「此刻还记得的概率」确实更低，恢复时该多给一点 */
+    var R = memR(memSOf(old), memDays(old.t, now)), s, d;
     if (right) {
       var gain = (0.75 + 0.08 * (10 - d0)) * (Math.exp(1 - R) - 1);
+      if (fast) gain += 0.15;
       s = s0 * (1 + (gain > 0.05 ? gain : 0.05));    // 至少 +5%：答对了总得往前走一点
-      d = Math.max(1, d0 - 0.15);
+      d = Math.max(1, d0 - (fast ? 0.3 : 0.15));
     } else {
       s = Math.min(2, s0 * 0.3);
       d = Math.min(10, d0 + 0.9);
@@ -50543,7 +51175,7 @@
 
   /* [quiz] 写一条作答记录。wrong 只在答错时传入：{wa 作答内容, wm 类型}；
      答对时保留上一次的错答（供「曾答错」回顾），不清空。 */
-  function qzSaveRec(sid, key, right, wrong) {
+  function qzSaveRec(sid, key, right, wrong, fast) {
     var q = qzData();
     if (!q[sid]) q[sid] = {};
     var old = q[sid][key], t = nowMs();
@@ -50555,8 +51187,9 @@
       w: qzNum(old && old.w) + (right ? 0 : 1),
       t: t
     };
-    /* [fsrs] 用这次的结果推进记忆稳定度与难度（旧值算完即弃，不做累加） */
-    var mem = qzMemNext(old, !!right, t);
+    /* [fsrs] 用这次的结果推进记忆稳定度与难度（旧值算完即弃，不做累加）
+       [rate] fast 只在「客观题 8 秒内答对」时传 true，走 Easy 档 */
+    var mem = qzMemNext(old, !!right, t, !!fast);
     rec.s = mem.s;
     rec.d = mem.d;
     if (old && typeof old.wa === "string") {      // 历史错答：原样带过来
@@ -52184,6 +52817,19 @@
     if (!QZ_READY) return;
     var m = (mode === "wrong" || mode === "ever") ? mode : "all";
     var only = qzKpPoolMode(SID, kid, m), oi;
+    /* [reuse] 错题簇排序（借思源「同一块被多处引用」的思路：一个错因就是那一个块，题目是它的多个实例）：
+       ①还没改正的在前 ②结构性错因（概念/边界）在前 ③同一错因连着做 ④最近错的在前。
+       同一类连着做，才看得出「这十道错的是同一个坑」，而不是十道互不相干的题。 */
+    if (m === "wrong" || m === "ever") {
+      only.sort(function (a, b) {
+        var ra = qzRecOf(SID, a.key) || {}, rb = qzRecOf(SID, b.key) || {};
+        var fa = ra.r === 1 ? 1 : 0, fb = rb.r === 1 ? 1 : 0;
+        if (fa !== fb) return fa - fb;
+        var wa = qzWhyRank(ra), wb = qzWhyRank(rb);
+        if (wa !== wb) return wb - wa;
+        return qzNum(rb.wt || rb.t) - qzNum(ra.wt || ra.t);
+      });
+    }
     if (keepOrder) for (oi = 0; oi < only.length; oi++) only[oi].nsh = true;
     if (!only.length) {
       qzToast(m === "wrong" ? "这个考点没有还没改对的错题"
@@ -53315,7 +53961,12 @@
     if (!rec.byType[t]) rec.byType[t] = { n: 0, right: 0 };
     rec.byType[t].n++;
     if (right) rec.byType[t].right++;
-    qzSaveRec(QZ.sid, q.key, right, wrong);
+    /* [rate] Easy 档：客观题 8 秒内一次答对。自评题（简答/计算）走「记得 / 忘了」，
+       点得快不代表会得快，所以看 st.mode；没有计时（回看旧题）也不判。 */
+    var st = QZ.done[QZ.pos] || {};
+    var secs = QZ.qTs ? (nowMs() - QZ.qTs) / 1000 : 0;
+    var fast = !!(right && !st.self && st.mode !== "self" && secs > 0 && secs <= 8);
+    qzSaveRec(QZ.sid, q.key, right, wrong, fast);
     qzRefreshKp(q.kp.id);   // [quiz] 卡片上的「刷过」标识与正确率即时跟上
   }
 
@@ -53465,6 +54116,15 @@
     if (!rec || !rec.wh) return 0;
     for (i = 0; i < WHY_CODES.length; i++) if (qzWhyOn(rec, WHY_CODES[i].k)) n++;
     return n;
+  }
+  /* [reuse] 错因的「结构性」等级：概念、边界是知识层的问题，值得连着刷同类题；
+     步骤、计算、审题是操作层，重做一遍就够了，不该抢到最前面。 */
+  function qzWhyRank(rec) {
+    if (!rec) return 0;
+    if (qzWhyOn(rec, "idea") || qzWhyOn(rec, "edge")) return 3;
+    if (qzWhyOn(rec, "step")) return 2;
+    if (qzWhyOn(rec, "calc") || qzWhyOn(rec, "read")) return 1;
+    return 0;
   }
   function qzWhySetByKey(sid, key, code, on) {
     var m = qzData()[sid], rec = m && m[key];
@@ -55130,7 +55790,7 @@
       bits.push(km && km.due ? "已掌握，" + km.due + " 道到期该复习" : "已掌握");
     } else if (mt.open) bits.push("未改正 " + mt.open + " 道");
     else if (mt.guess) bits.push("全对但 " + mt.guess + " 道是蒙的");
-    else if (mt.errs) bits.push("曾错 " + mt.errs + " 次，已改对");
+    else if (mt.errs) bits.push("曾错 " + mt.errs + " 次，已改对" + (mt.errs >= 2 ? "（易反复）" : ""));
     else bits.push("已全对，巩固一下");
     if (days >= 1) bits.push(Math.floor(days) + " 天没碰");
     else bits.push("今天动过");
@@ -55167,12 +55827,18 @@
       if (k === "master" && !km.due) continue;
       /* 分数＝欠账（未改正×10＋错次×2＋蒙对×8）＋遗忘＋级别权重。
          [fsrs] 遗忘项从「距上次多少天」换成可提取性：到期题 ×2 ＋ 最急那道 (1−R)×6，
-         量级与原来的 days 项（≤8.4）相当，所以「不会的」仍然优先于「快忘的」。 */
-      sc = mt.open * 10 + qzNum(mt.errs) * 2 + qzNum(mt.guess) * 8
-         + km.due * 2 + (1 - km.minR) * 6 + lv;
+         量级与原来的 days 项（≤8.4）相当，所以「不会的」仍然优先于「快忘的」。
+         [kg] 再乘一个价值层（0.8–1.5）：被引用得多（枢纽）、错因是概念/边界（结构性）、
+         已掌握但很久没碰（陈旧）——同样到期时先复习哪个。用乘法不用加法：
+         加法会让一个枢纽点盖过一堆欠账，乘法只调顺序不改档次，补漏仍排在复习之前。 */
+      var base = mt.open * 10 + qzNum(mt.errs) * 2 + qzNum(mt.guess) * 8
+               + km.due * 2 + (1 - km.minR) * 6 + lv;
+      var hub = kgHubOf(sid, mt.kid);
+      sc = base * kgValOf(sid, mt.kid, k, mt.last, now);
       cand.push({
         kid: mt.kid, name: mt.name, section: mt.section, lv: mt.lv, n: n,
-        why: todayWhy(mt, days, km), score: sc,
+        why: todayWhy(mt, days, km) + (hub >= 0.7 ? " · 枢纽点（被引 " + kgIndegOf(mt.kid) + " 处）" : ""),
+        score: sc,
         tag: k === "master" ? "复习" : "补漏"
       });
     }
@@ -57527,6 +58193,132 @@
     var e = kpMap()[sid + "::" + kid];
     return (e && e.sid === sid) ? e.k : null;
   }
+
+  /* ================= [kg] 反链：这一点被谁引用 ================= */
+  /* 借思源「块引用 → 反向链接」的思路，但只抄「入边这一侧」：
+     卡片原来只有出边（前置/对比/后续/关联），看不到「我这一点被谁当垫脚石」。
+     入边全部现算、按 kid 索引（kid 全库唯一），不落存储；
+     改 subjects.json 或 assoc 之后刷新页面就跟着变，不需要重建任何缓存。
+     口径：只认结构化边（network/links/assoc/path），不做全文「提及」——
+     中文关键词模糊匹配在 354 个点上只会出噪音。 */
+  var KG_REV = null, KG_PATH = null, KG_HUB = null;
+  function kgRevIndex() {
+    if (KG_REV) return KG_REV;
+    var m = {}, i, j, f, t, s, k, ids, as, nw, arr, dup, q;
+    function put(target, fromSid, fromKid, kind) {
+      if (!target || typeof target !== "string") return;
+      if (!m[target]) m[target] = [];
+      arr = m[target];
+      dup = false;
+      for (q = 0; q < arr.length; q++) {
+        if (arr[q].sid === fromSid && arr[q].kid === fromKid && arr[q].kind === kind) { dup = true; break; }
+      }
+      /* 同一条边可能既在 network.contrast 又在 assoc 里，去重后才对得上「几处引用」 */
+      if (!dup) arr.push({ sid: fromSid, kid: fromKid, kind: kind });
+    }
+    var KINDS = [["prerequisite", "前置"], ["next", "后续"], ["follow", "后续"], ["contrast", "对比"]];
+    for (i = 0; i < DATA.subjects.length; i++) {
+      s = DATA.subjects[i];
+      for (j = 0; j < (s.knowledgePoints || []).length; j++) {
+        k = s.knowledgePoints[j];
+        nw = k.network || {};
+        for (f = 0; f < KINDS.length; f++) {
+          ids = nw[KINDS[f][0]] || [];
+          for (t = 0; t < ids.length; t++) put(ids[t], s.id, k.id, KINDS[f][1]);
+        }
+        for (t = 0; t < (k.links || []).length; t++) put(k.links[t], s.id, k.id, "关联");
+        as = qzAssocOf(s.id, k);
+        /* assocIndex 是对称的：k 写了「和 t 易混」，它也会给 t 补一条 rev 反向记录。
+           反向记录只用来渲染，不能当「t 引用 k」——否则一对易混会算成两处引用。 */
+        for (t = 0; t < as.length; t++) { if (!as[t].rev) put(as[t].t, s.id, k.id, "对比"); }
+      }
+    }
+    KG_REV = m;
+    return m;
+  }
+  /* 学习路径里点过名的阶段。PATH 变量要到脚本后段才有值（首屏渲染时还是 undefined，E51），
+     所以这里直接读 #path-data 那个 JSON 块——它比主脚本早解析，首屏就算得出正确处数；
+     读不到就返回空表且不缓存，等下一次（PATH 有值之后）再算。 */
+  function kgPathIndex() {
+    if (KG_PATH) return KG_PATH;
+    var src = null, node;
+    if (typeof PATH !== "undefined" && PATH && PATH.subjects) src = PATH;
+    else {
+      node = byId("path-data");
+      if (node) {
+        try { src = JSON.parse(node.textContent || "{}"); } catch (e) { src = null; }
+      }
+    }
+    if (!src || !src.subjects) return {};
+    var m = {}, i, j, g, p, t;
+    for (i = 0; i < src.subjects.length; i++) {
+      var st = src.subjects[i].stages || [];
+      for (j = 0; j < st.length; j++) {
+        for (g = 0; g < (st[j].pts || []).length; g++) {
+          p = st[j].pts[g];
+          for (t = 0; t < (p.k || []).length; t++) {
+            if (!m[p.k[t]]) m[p.k[t]] = [];
+            m[p.k[t]].push({ sid: src.subjects[i].id, no: st[j].no, t: st[j].t });
+          }
+        }
+      }
+    }
+    KG_PATH = m;
+    return m;
+  }
+  function kgBackOf(kid) { return kgRevIndex()[kid] || []; }
+  function kgPathRefs(kid) { return kgPathIndex()[kid] || []; }
+  function kgIndegOf(kid) { return kgBackOf(kid).length + kgPathRefs(kid).length; }
+  /* 枢纽度：入边数按本科目 P90 归一，不除以最大值——
+     实测 354 点里 max=20 只有一个（计算机 a4s2-01），拿它当分母会把其余全压到 0.2 以下；
+     各科 P90 落在 6–10（计算机 7、化学 8、军理 6），超过 P90 一律算满，
+     既不纵容极值也不淹没中位（P50=4）。P90 按科目现算，换科目不会串口径。 */
+  function kgHubOf(sid, kid) {
+    if (!KG_HUB) KG_HUB = {};
+    if (KG_HUB[sid]) return KG_HUB[sid][kid] || 0;
+    var sub = subjectById(sid), arr = [], m = {}, i, k, v, cap;
+    if (!sub) return 0;
+    for (i = 0; i < (sub.knowledgePoints || []).length; i++) {
+      k = sub.knowledgePoints[i];
+      v = kgIndegOf(k.id);
+      m[k.id] = v;
+      arr.push(v);
+    }
+    arr.sort(function (a, b) { return a - b; });
+    cap = arr.length ? arr[Math.min(arr.length - 1, Math.floor(arr.length * 0.9))] : 0;
+    if (cap < 2) cap = 2;                       /* 军理这种小科目：P90 只有 6，别退化成 0/1 */
+    var out = {};
+    for (i = 0; i < (sub.knowledgePoints || []).length; i++) {
+      k = sub.knowledgePoints[i];
+      out[k.id] = Math.min(1, m[k.id] / cap);
+    }
+    KG_HUB[sid] = out;
+    return out[kid] || 0;
+  }
+  /* 错因权重：结构性问题（概念没懂 / 边界没验）才该把整个知识点往前排；
+     步骤、计算、审题属于操作失误，同一知识点再刷一遍就够了，不该抬它的优先级。 */
+  function kgWhyOf(sid, kid) {
+    if (!QZ_READY) return 0;
+    var pool, i, rec, any = 0, hard = 0;
+    try { pool = qzPoolOfKp(sid, kid); } catch (e) { return 0; }
+    for (i = 0; i < pool.length; i++) {
+      rec = qzRecOf(sid, pool[i].key);
+      if (!rec || !rec.wh) continue;
+      any++;
+      if (qzWhyOn(rec, "idea") || qzWhyOn(rec, "edge")) hard++;
+    }
+    return any ? hard / any : 0;
+  }
+  /* 价值层：同样到期，先复习哪个。夹在 0.8–1.5——
+     再重要也不能盖过「会不会」（那是记忆层的活），再冷门也不能被完全埋掉。 */
+  function kgValOf(sid, kid, tierKey, lastT, now) {
+    var hub = kgHubOf(sid, kid);
+    var why = kgWhyOf(sid, kid);
+    var days = lastT ? Math.max(0, ((now || nowMs()) - normT(lastT)) / 86400000) : 30;
+    var stale = tierKey === "master" ? Math.min(1, days / 30) : 0;
+    var v = 1 + 0.40 * hub + 0.35 * why + 0.25 * stale;
+    return v < 0.8 ? 0.8 : (v > 1.5 ? 1.5 : v);
+  }
   function kpEssence(k) {
     var out = { id: k.id, name: k.name, level: k.level, one: "", keys: [], trap: "", diff: "", terms: [] };
     var acts = kpActionList(k.action), as, i;
@@ -59628,7 +60420,12 @@
     engBuild: engBuild, engMark: engMark,
     engState: function () { return ENG_ST; }, qzState: function () { return QZ; },
     snap: snap, subjects: function () { return DATA.subjects; }, kpMap: kpMap,
-    syncUserToData: syncUserToData
+    syncUserToData: syncUserToData,
+    /* [kg] 反链与价值层：自测要能独立验算，不靠界面数字反推 */
+    kgBackOf: kgBackOf, kgIndegOf: kgIndegOf, kgHubOf: kgHubOf, kgWhyOf: kgWhyOf,
+    kgValOf: kgValOf, kgPathRefs: kgPathRefs,
+    memSOf: memSOf, memRawS: memRawS, memRateOf: memRateOf, qzWhyRank: qzWhyRank,
+    todayRoute: todayRoute
   };
 
   // [formula] 调试出口：仅供自动化测试
