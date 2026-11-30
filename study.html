@@ -3,9 +3,10 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.45.0
+  APP_VERSION: 4.45.1
   DATA_VERSION: 2026-11-25
-  本次变更: （4.45.0）借思源笔记的四个点补「反链 + 价值层 + 四档评分」，题库一条没动——
+  本次变更: （4.45.1）①听力精听 →「复盘 20 题」刷新 / 重进不再从第 1 题开始：进页面自动定位到第一道没复盘过的题，位置不另存盘，靠记录里的作答次数判断，换页、重开都从断点续上；②续上时题目上方给一行「已从第 N 题继续（前面 N 题都复盘过）」+「从第 1 题重来」按钮，20 题都做完则回到第 1 题可再走一轮；③复盘页加「上一题」，答完最后一题按钮变成「回到第 1 题」，不再无声循环。
+  上次变更: （4.45.0）借思源笔记的四个点补「反链 + 价值层 + 四档评分」，题库一条没动——
             ①反链：知识点卡片新增「被引用 N 处」，把 network / links / assoc / 学习路径的入边反过来列出来，
               chip 可跳转；全库 354 点共 1587 条结构化入边、331 处路径点名，13 个点只有路径点名、没有前置或对比边。
               只认结构化边，不做中文「提及」；assoc 的 rev 反向记录不计入，否则一对易混算两处。
@@ -1770,7 +1771,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.45.0">
+<meta name="app-version" content="4.45.1">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -42874,7 +42875,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.45.0";
+  var APP_VERSION = "4.45.1";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -44717,7 +44718,8 @@
   try { ENG_D = JSON.parse(byId("eng-data").textContent); } catch (e) { ENG_D = null; }
   var ENG_ST = { view: "map", paper: "campus", mode: "read", queue: [], pos: 0, done: false, pick: "", typed: null,
                  track: 0, tcase: 0, lcDone: false, lcPick: -1,
-                 lisPos: 0, lisDone: false, lisPick: -1,
+                 /* lisResume＝本次会话是否已自动定位过复盘进度；见 engLisResumePos */
+                 lisPos: 0, lisDone: false, lisPick: -1, lisResume: false,
                  lisTab: "play", audioName: "", audioUrl: "", sentIdx: 0,
                  /* v4.38.2：手动跳句的「落地待确认」状态。手机上 seek 是异步的，
                     设完 currentTime 立刻读回来的可能还是旧值，见 engJumpQuiet。 */
@@ -45463,6 +45465,28 @@
     }
     return { all: items.length, done: done, ok: ok };
   }
+  /* 续上：返回第一道还没复盘过的题号；全部做过就回第 1 题。
+     位置不另存盘——记录里 n>0 本身就是「做过」的证据，刷新、重进都不会从头开始。 */
+  function engLisResumePos() {
+    var o = engRecs(), items = engLisItems(), i, e;
+    for (i = 0; i < items.length; i++) {
+      e = o.lis && o.lis["lis#" + items[i].id];
+      if (!e || !e.n) return i;
+    }
+    return 0;
+  }
+  /* 上一题：只在会话内回头，不回写记录（记录是题目维度，不是游标维度） */
+  function engLisPrevBtn() {
+    return engBtn("上一题", "small", function () {
+      var n = engLisItems().length;
+      if (!n || ENG_ST.lisPos <= 0) return;
+      ENG_ST.lisPos = (ENG_ST.lisPos - 1 + n) % n;
+      ENG_ST.lisDone = false;
+      ENG_ST.lisPick = -1;
+      ENG_ST.lisResume = true;
+      engRender();
+    });
+  }
   /* 选项顺序做成「按 id 决定」的：同一题每次重绘都一样，答完标色才不会错位 */
   function engLisOpts(it) {
     var types = engLisTypes(), i, pool = [], seed = 0;
@@ -46198,6 +46222,19 @@
     if (!L || !items.length) { host.appendChild(txt("p", "engsub", "听力数据未注入。")); return; }
     host.appendChild(txt("p", "engsub", "复盘只看一件事：这句话凭什么被出题。答完会告诉你信号词、考点类型和它在音频里的位置。"));
 
+    /* 续上提示：自动跳到断点后告诉用户为什么不是第 1 题，并给一条回头路 */
+    var posNow = ENG_ST.lisPos % items.length;
+    if (posNow > 0) {
+      var rw = el("div", "engacts");
+      rw.appendChild(txt("span", "engsrc", "已从第 " + (posNow + 1) + " 题继续（前面 " + posNow + " 题都复盘过）"));
+      rw.appendChild(engBtn("从第 1 题重来", "small", function () {
+        ENG_ST.lisPos = 0; ENG_ST.lisDone = false; ENG_ST.lisPick = -1;
+        ENG_ST.lisResume = true;
+        engRender();
+      }));
+      host.appendChild(rw);
+    }
+
     /* 错因分布：没有归因数据时整块不出现，免得空表格占地方 */
     var wc = engLisWhyCount(), wt = 0, wi, tp = 0;
     for (i = 0; i < wc.length; i++) wt += wc[i];
@@ -46292,19 +46329,26 @@
         cb.appendChild(txt("p", "engsrc", "标一下错因，这页顶部会汇总你最常错在哪一类。"));
       }
 
-      cb.appendChild(engActs([engBtn("下一题", "primary", function () {
-        ENG_ST.lisPos++;
-        ENG_ST.lisDone = false;
-        ENG_ST.lisPick = -1;
-        engRender();
-      })]));
+      cb.appendChild(engActs([
+        engLisPrevBtn(),
+        engBtn(posNow === items.length - 1 ? "回到第 1 题" : "下一题", "primary", function () {
+          ENG_ST.lisPos = (ENG_ST.lisPos + 1) % items.length;
+          ENG_ST.lisDone = false;
+          ENG_ST.lisPick = -1;
+          ENG_ST.lisResume = true;
+          engRender();
+        })
+      ]));
     } else {
-      cb.appendChild(engActs([engBtn("看答案", "small", function () {
-        ENG_ST.lisDone = true;
-        ENG_ST.lisPick = -1;
-        engLisMark(it.id, false);
-        engRender();
-      })]));
+      cb.appendChild(engActs([
+        engBtn("看答案", "small", function () {
+          ENG_ST.lisDone = true;
+          ENG_ST.lisPick = -1;
+          engLisMark(it.id, false);
+          engRender();
+        }),
+        engLisPrevBtn()
+      ]));
     }
     host.appendChild(cb);
   }
@@ -46334,8 +46378,17 @@
     st.appendChild(engStatNode(ls.ok, "答对"));
     host.appendChild(st);
 
-    if (ENG_ST.lisTab === "quiz") engListenQuiz(host);
-    else engListenPlayer(host);
+    /* 进复盘先定位到「第一道没做过的题」：刷新、重进都从断点续上，不再每次从头开始。
+       本次会话里手动翻过（或从别处跳进来）就置 lisResume，不再自动改位置。 */
+    if (ENG_ST.lisTab === "quiz") {
+      if (!ENG_ST.lisResume) {
+        ENG_ST.lisResume = true;
+        ENG_ST.lisPos = engLisResumePos();
+        ENG_ST.lisDone = false;
+        ENG_ST.lisPick = -1;
+      }
+      engListenQuiz(host);
+    } else engListenPlayer(host);
   }
 
   function engViewRecite(host) {
@@ -46775,8 +46828,11 @@
     listen: function (i) {
       ENG_ST.view = "listen"; ENG_ST.lisPos = i || 0;
       ENG_ST.lisDone = false; ENG_ST.lisPick = -1;
+      ENG_ST.lisResume = true;
       engRender();
     },
+    lisResumePos: engLisResumePos,
+    lisItems: engLisItems,
     reset: function () { lsDel(ENG_LS); engBuild(); engRender(); }
   };
 
