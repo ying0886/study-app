@@ -1,6 +1,6 @@
 {
-  "version": "4.47.0",
+  "version": "4.48.0",
   "url": "https://ying0886.github.io/study-app/study.html",
-  "notes": "①今日路线的「推进」补上「待巩固」这一档：原来只收一道题都没答过的点，做过几题且全对的点（tier=partial）在补漏那边也不收，点一次「练」就永久从今日路线消失；现在 new 优先、不足 2 个用 partial 补位（最多 1 个），理由写「已刷 M/N 题，还剩 K 题」。②partial 只补 1 个且排在 new 之后，避免长期占住两个名额、后面段推不动；仍保持题库原序。③未动：三档名额、补漏打分与价值层、掌握度六档、遗忘曲线、快照 schema、题库一条未改。④自测 _tmp/today-part-test.mjs 19 项。",
-  "date": "2026-11-30"
+  "notes": "①新增两段：段12「生成式 AI：从判别到生成」§9.1–§9.2（10 卡）、段13「AIGC 落地：内容生产、多模态与提示词」§9.3–§9.8（13 卡）。计算机科目 11 段 → 13 段、142 点 → 165 点全覆盖。②check.mjs 新增 3 条路径断言：每个知识点必须进 path.json（漏一个就 FAIL 并列出前 4 个）、path 不许引用已删知识点、dep 索引必须 0-based 且不越界不自指。③check.mjs 新增 4 条版本号断言：三处 APP_VERSION 一致、DATA_VERSION 合法且不晚于今天、发布目录 update.json 与 study.html 同版本、update.json 字段齐全。④新增工具 _build/add-path-stages.mjs：按 JSON 追加路径段，自动校验知识点存在、段号不重复（幂等）、dep 范围；以后补章不用手改 path.json。⑤题库一条未动。验证：check 181 项全过；故障注入（meta 改 9.9.9 → 拦截，quiz 删 1 条 → 6 项 FAIL）；重复执行追加脚本输出「已存在：12、13」。",
+  "date": "2026-12-01"
 }
