@@ -3,9 +3,15 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.50.0
+  APP_VERSION: 4.51.0
   DATA_VERSION: 2026-12-02
-  本次变更: （4.50.0）① 第 9 章 AIGC 18 个知识点由 C 级（拔高）升 B 级（常考）——该章卷面占 10%（4 选 1 填），此前整章按拔高排在复习序列末尾，与卷面权重矛盾。
+  本次变更: （4.51.0）修「打开页面等一会才刷新」——手机端首屏用本机快照画完，1.5 秒后同步拉到云端记录再整页重画，
+            完成度（0/19 → 2/19）和今日路线（3 点 → 6 点）当着面跳一次，中间那几秒点「开始今日路线」还会拿到旧题单（9 题 vs 17 题）。
+            ①首屏同步从固定 1.5s 改为双 rAF（首帧上屏后立刻拉，后台标签页 600ms 兜底），窗口从数秒压到一次网络往返。
+            ②同步未结束时「今日学习台」标题下挂一行「正在核对云端记录…」，成功即撤；失败或 12 秒无回应改成「云端暂时没连上，先按本机记录显示」，6 秒后收起。
+            ③提示不写存储、不进快照、不改任何统计口径；未配置同步的纯本地用户看不到这一行。
+            ④自测 _tmp/boot-sync-test.mjs（12 项）：无同步不显示、有同步显示、成功后撤、失败文案、超时撤、renderToday 重建后仍在。
+  上次变更: （4.50.0）① 第 9 章 AIGC 18 个知识点由 C 级（拔高）升 B 级（常考）——该章卷面占 10%（4 选 1 填），此前整章按拔高排在复习序列末尾，与卷面权重矛盾。
             ② 为凑够 B 级下限（每点 ≥2 题），按各点正文补 11 题：潜空间与采样、边缘/条件概率、生成质量四维、扩散模型两阶段、自回归与自监督、职业五重变革、CREATE 五要素、魔法指令、基于概率 vs 基于事实、温度 2.0 的效果、上下文窗口与系统提示词。
             ③ 5 个「补充覆盖」点（GAN 变体、工具矩阵、图片场景、语音克隆、辅助编程）无讲义原文依据，保留 C 级不动——升 B 需有证据，不硬凑。
             ④ 题库 368 → 379 题；分层 B 97 → 115、C 47 → 29。补丁器新增「改级」操作，并在升 B 前校验题目数下限。
@@ -1800,7 +1806,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.50.0">
+<meta name="app-version" content="4.51.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -3374,6 +3380,14 @@
   .tdhomeacts{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0 0}
   .tdhomeacts .btn{min-height:40px}
   .tdempty{margin:8px 0 0;color:var(--ink2);font-size:12px;line-height:1.65}
+  /* [boot-sync] 首屏与云端对齐期间的一行状态：只说明「数字还会变」，不加按钮、不遮挡任务 */
+  .tdsync{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--ink2);
+    display:flex;align-items:center;gap:6px}
+  .tdsync i{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--accent);
+    animation:tdsyncP 1.1s ease-in-out infinite}
+  .tdsync.is-warn i{background:var(--warn);animation:none;opacity:.75}
+  @keyframes tdsyncP{0%,100%{opacity:.25}50%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.tdsync i{animation:none;opacity:.6}}
   @media (pointer:coarse){.tdhomeacts .btn,.tdbtn,.engacts .btn,.ckbtn{min-height:44px}}
   /* [lect] 路线里的「读讲义」：与「练」分开，虚线框表示这是另一类任务，不计题数 */
   .tdread{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0;
@@ -43292,7 +43306,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.50.0";
+  var APP_VERSION = "4.51.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -50284,13 +50298,29 @@
     renderSyncStat();
   });
   window.addEventListener("beforeunload", function () { flushAllNotes(); });
-  // [sync] 触发时机 1：首屏渲染完成后 1.5s 拉一次（不阻塞加载）
-  setTimeout(function () {
+  /* [sync] 触发时机 1：首屏画完立刻拉一次。
+     原先固定等 1.5s，手机弱网下「先按本机画 → 再按云端重画」的窗口有好几秒，
+     完成度和今日路线会当着面跳一次（2026-12-02 用户截图反馈）。
+     这里改成双 rAF：保证至少一帧已经上屏，再把主线程让给同步请求；
+     后台标签页 / 嵌入视图 rAF 可能不跑，用 600ms 兜底，保证只跑一次。 */
+  function syncBootKick() {
+    if (SYNC_BOOT_KICKED) return;
+    SYNC_BOOT_KICKED = true;
     syncAutoArm();   // [sync] 定时同步开始计时（间隔为 0 时内部直接返回）
-    if (!syncAdapter()) { refreshSyncDot(); return; }
+    if (!syncAdapter()) { refreshSyncDot(); syncBootEnd(true, true); return; }
     var meta = syncMeta();
-    syncNow(meta.pending ? "push" : "full");
-  }, 1500);
+    syncNow(meta.pending ? "push" : "full").then(function (ok) {
+      syncBootEnd(ok === true, false);
+    });
+  }
+  if (window.requestAnimationFrame) {
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () { setTimeout(syncBootKick, 0); });
+    });
+    setTimeout(syncBootKick, 600);
+  } else {
+    setTimeout(syncBootKick, 0);
+  }
 
   /* ---------------- [nav] 知识点目录 + 搜索（v3.0.0 新增） ----------------
      数据全部取自 DATA：pts()（= cur().knowledgePoints），不硬编码任何知识点；
@@ -56256,6 +56286,73 @@
     if (tip && TODAY_TIP) tip.textContent = "下一步：照下面的「今日路线」走就行——" + TODAY_TIP + "。";
   }
 
+  /* ================= [boot-sync] 首屏与云端对齐 =================
+     手机打开时本地快照可能落后于另一台设备：先按本机画（完成度 0/19、路线只有补漏），
+     等同步把云端记录拉回来再重画（2/19、多出复习与推进）。中间那几秒有两个问题：
+     ①数字看着像算错了；②此时点「开始今日路线」拿到的是旧题单（9 题 vs 17 题）。
+     这里只挂一行状态文字，说明「还在核对」，同步结束就撤掉。不写存储、不进快照。 */
+  var SYNC_BOOT = { on: false, note: "", timer: null };
+  var SYNC_BOOT_KICKED = false;
+  var SYNC_BOOT_MAX_MS = 12000;
+
+  function syncBootBegin() {
+    if (!syncAdapter()) return;              /* 没配同步：纯本地，没什么可等 */
+    SYNC_BOOT.on = true;
+    SYNC_BOOT.note = "";
+    if (SYNC_BOOT.timer) clearTimeout(SYNC_BOOT.timer);
+    /* 弱网/断网时 syncNow 会退避重试，可能几十秒才落地。提示最长挂 12 秒，
+       之后交给右上角状态点表达，免得一行字一直悬在卡片上。 */
+    SYNC_BOOT.timer = setTimeout(function () {
+      SYNC_BOOT.timer = null;
+      syncBootEnd(true, true);
+    }, SYNC_BOOT_MAX_MS);
+    syncBootPaint();
+  }
+
+  function syncBootEnd(ok, quiet) {
+    if (SYNC_BOOT.timer) { clearTimeout(SYNC_BOOT.timer); SYNC_BOOT.timer = null; }
+    if (!SYNC_BOOT.on && !SYNC_BOOT.note) return;
+    SYNC_BOOT.on = false;
+    if (!ok && !quiet) {
+      SYNC_BOOT.note = "云端暂时没连上，先按本机记录显示";
+      syncBootPaint();
+      setTimeout(function () {
+        if (SYNC_BOOT.on) return;            /* 期间又开始了新一轮，别把新提示抹掉 */
+        SYNC_BOOT.note = "";
+        syncBootPaint();
+      }, 6000);
+      return;
+    }
+    SYNC_BOOT.note = "";
+    syncBootPaint();
+  }
+
+  /* 只负责把提示节点放到「今日学习台」标题下面；每次 renderToday 重建后都要再摆一次，
+     所以由 renderToday 自己调用，而不是靠外部插入 DOM。 */
+  function syncBootPaint() {
+    var box = byId("todayRoute");
+    if (!box) return;
+    var node = byId("tdSyncHint");
+    var text = SYNC_BOOT.on ? "正在核对云端记录…" : (SYNC_BOOT.note || "");
+    if (!text) {
+      if (node && node.parentNode) node.parentNode.removeChild(node);
+      return;
+    }
+    if (!node) {
+      node = el("p", "tdsync");
+      node.id = "tdSyncHint";
+      node.appendChild(el("i"));
+      node.appendChild(txt("span", "", ""));
+    }
+    node.className = "tdsync" + (SYNC_BOOT.on ? "" : " is-warn");
+    node.lastChild.textContent = text;
+    if (node.parentNode !== box) {
+      var head = box.querySelector(".tdhead");
+      if (head && head.parentNode === box) box.insertBefore(node, head.nextSibling);
+      else box.insertBefore(node, box.firstChild);
+    }
+  }
+
   function todayWhy(mt, days, km) {
     var bits = [];
     if (mt.tier.key === "master") {
@@ -56508,6 +56605,7 @@
       box.appendChild(emptyHead);
       box.appendChild(txt("p", "tdempty", "可以继续上次学习，或用全局搜索定位知识点、题目、公式和讲义。"));
       todayHomeActions(box);
+      syncBootPaint();
       return;
     }
 
@@ -56569,6 +56667,7 @@
     if (r.read) tail += (tail ? "；再读一节 " : "") + "讲义 " + r.read.sec;
     TODAY_TIP = tail;
     paintGrowthTip();
+    syncBootPaint();
   }
 
   /* 一键开练：每个点取不超过 3 道，优先没做过的，其次还没改对的。
@@ -59890,6 +59989,9 @@
     /* [skin] 皮肤同样「快照优先、本地键兜底」；默认关闭，只有明确存过 kimetsu 才挂上 */
     var sk0 = snap().prefs.skin;
     applySkin(sk0 === SKIN_KIMETSU || (!sk0 && lsGet(LS_SKIN, null) === SKIN_KIMETSU) ? SKIN_KIMETSU : "");
+    /* [boot-sync] 先挂状态再画：首屏这一遍用的是本机快照，云端记录可能还没到，
+       让「今日学习台」当场说清楚还在核对，而不是先给一个看着像算错的完成度。 */
+    syncBootBegin();
     renderAll();
     renderDailyQuote();
 
@@ -60920,7 +61022,12 @@
     kgBackOf: kgBackOf, kgIndegOf: kgIndegOf, kgHubOf: kgHubOf, kgWhyOf: kgWhyOf,
     kgValOf: kgValOf, kgPathRefs: kgPathRefs,
     memSOf: memSOf, memRawS: memRawS, memRateOf: memRateOf, qzWhyRank: qzWhyRank,
-    todayRoute: todayRoute
+    todayRoute: todayRoute,
+    /* [boot-sync] 首屏对齐提示：自测直接驱动三种状态，不依赖真实网络与等待 */
+    syncBoot: {
+      begin: syncBootBegin, end: syncBootEnd, paint: syncBootPaint,
+      state: function () { return { on: SYNC_BOOT.on, note: SYNC_BOOT.note }; }
+    }
   };
 
   // [formula] 调试出口：仅供自动化测试
