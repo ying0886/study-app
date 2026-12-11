@@ -3,9 +3,12 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.58.0
+  APP_VERSION: 4.59.0
   DATA_VERSION: 2026-12-02
-  本次变更: （4.58.0）①大学英语「校内期末」卷面模型补第二份样本（2023—2024 第 1 学期 A 卷，2024-01-10）：副标题改为「2024-01 与 2026-07 两份 A 卷」，顶部说明改为样本 2 份。
+  本次变更: （4.59.0）①新增虚拟科目 kind:/auto/（autoMount，与 cadMount 同构）：科目栏多一个「汽车理论」tab，切进去卡片区让位给 #autoView，切走时 autoHide() 摘掉 body.automode；五科 / 英语 / CAD 的渲染、统计、今日路线一行未改，renderAll 只多一条分支；
+            ②#autoView 列七章对照（讲次 + 一句话考点 + 题数），跳转按协议分两套——本地开「汽车理论/汽车理论-理论基础题库.html」，线上开同级 auto-theory.html；本页刻意不读题库页的答题记录（file:// 下 file 存储隔离不可靠，读不到会显示 0 反而误导），所以没有进度条；
+            ③题库本体是独立单文件（115 题 / 7 章，含公式速查与 21 张名词卡），发布时作为 EXTRA 同步为 auto-theory.html；AUTO_CH 的题数与题库对账写进 _tmp/autotheory-check.mjs（改题忘了改入口页会直接 FAIL）；自测 _tmp/auto-entry-test.mjs 13 项、
+  上次变更: （4.58.0）①大学英语「校内期末」卷面模型补第二份样本（2023—2024 第 1 学期 A 卷，2024-01-10）：副标题改为「2024-01 与 2026-07 两份 A 卷」，顶部说明改为样本 2 份。
             ②听力构成改成两种：短对话 8＋长对话 8＋篇章 4，或新闻 6＋长对话 8＋篇章 6——原来只写「新闻 6」会把题型背窄。阅读补「4 篇×5 题（36–55）＋长篇匹配 10（段落 A–K，可重复选）」。
             ③三条提醒换新：听力不是固定新闻、匹配答在答题卡 A1–A10 区、没有翻译题但完形只在自家卷出现。分值比 20/15/50/15 两份卷一致，未改。
   上次变更: （4.57.0）①新增真题卷 comp-sim-1「计算机期末模拟卷（2026-12）」：42 题 / 100 分，覆盖 1–8 章，第 5–8 章（视觉 / 大模型 / 智能体 / 具身智能）首次有卷面题。
@@ -1831,7 +1834,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.58.0">
+<meta name="app-version" content="4.59.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -4972,6 +4975,12 @@
   .cad[hidden]{display:none}
   body.cadmode #filters,body.cadmode #groups,body.cadmode #stats,
   body.cadmode #todayRoute,body.cadmode #growth{display:none !important}
+  /* ---------- [auto] 汽车理论自学入口（v4.59.0） ----------
+     与 CAD 完全同构：只占一个科目 tab，题库在独立单文件里，这里只给章节对照与跳转。
+     不读、不写题库页的 localStorage（两页的记录各归各的），所以没有进度条。 */
+  #autoView[hidden]{display:none}
+  body.automode #filters,body.automode #groups,body.automode #stats,
+  body.automode #todayRoute,body.automode #growth{display:none !important}
   .cad{max-width:820px;margin:0 auto;padding:2px 0 48px}
   .cadbox{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:16px 18px;margin:12px 0}
   .cadbox h3{margin:0 0 2px;font-size:15.5px;font-weight:600}
@@ -5353,6 +5362,16 @@
     </div>
     <div class="cadbox" id="cadChapters"></div>
     <a class="cadgo" id="cadGo" href="CAD自学/CAD自学路线.html" target="_blank" rel="noopener">打开课程正文 →</a>
+  </section>
+  <!-- [auto] 汽车理论自学入口（v4.59.0）：题库在 汽车理论/汽车理论-理论基础题库.html，本页只给章节对照与跳转 -->
+  <section class="cad" id="autoView" aria-label="汽车理论" hidden>
+    <div class="cadbox">
+      <h3>汽车理论 · 理论基础题库</h3>
+      <p class="cadsub">7 章 <b id="autoTotal">115</b> 题，对应吉林大学杨志华 48 讲（教材：余志生《汽车理论》第五版）。题目、解析、公式速查、名词卡都在独立页面里，答题记录也记在那一页，本页不重复统计。</p>
+      <p class="cadsub" id="autoInfo" style="margin:0"></p>
+    </div>
+    <div class="cadbox" id="autoChapters"></div>
+    <a class="cadgo" id="autoGo" href="汽车理论/汽车理论-理论基础题库.html" target="_blank" rel="noopener">打开题库 →</a>
   </section>
   <div class="filters" id="filters"></div>
   <main id="groups"></main>
@@ -43886,7 +43905,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.58.0";
+  var APP_VERSION = "4.59.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -44177,10 +44196,26 @@
     });
   })();
 
+  /* [auto] 汽车理论自学：与 cadMount 同构。题库是独立单文件
+     汽车理论/汽车理论-理论基础题库.html，这里只挂一个没有知识点的 tab，
+     五科/英语/CAD 的渲染、统计、今日路线一行都不改；也不读写题库页的记录。 */
+  var AUTO_SID = "auto-theory";
+  (function autoMount() {
+    var has = false, i;
+    for (i = 0; i < DATA.subjects.length; i++) if (DATA.subjects[i].id === AUTO_SID) has = true;
+    if (has) return;
+    DATA.subjects.push({
+      id: AUTO_SID,
+      name: "汽车理论",
+      kind: "auto",
+      examScope: "7 章 · 115 题 · 自学题库",
+      knowledgePoints: []
+    });
+  })();
+
   /* [user] 把本地保存的自建科目并进 DATA：内置科目一个字节都不动，build/check 管线也不受影响。
      必须在 pickSubject() 之前调用，否则上次停留的自建科目会被判为「不存在」。 */
   applyUserSubjects();
-
   var SID = null;
   var filters = { level: "全部", form: "全部", source: "全部", notes: "全部", mastery: "全部",
                   ever: "全部" };   /* [ever] 「曾错过」维度：全部 / 曾错过 */
@@ -45719,6 +45754,7 @@
     /* [eng] 英语走独立视图：没有知识点，卡片/筛选/进度/今日路线整块让位给 #engView。
        分支放在最前面，下面五科的渲染逻辑一行都不经过，也就不会被英语的空 knowledgePoints 影响。 */
     if (SID !== CAD_SID) cadHide();   // [cad] 从 CAD tab 切走时先摘掉 cadmode，否则整块卡片区一直是 hidden
+    if (SID !== AUTO_SID) autoHide(); // [auto] 同理：切走汽车理论就摘掉 automode
     if (SID === ENG_SID) {
       if (typeof QZ !== "undefined" && QZ && QZ.on && typeof qzExit === "function") qzExit();
       renderSubjects();
@@ -45731,6 +45767,13 @@
       if (typeof QZ !== "undefined" && QZ && QZ.on && typeof qzExit === "function") qzExit();
       renderSubjects();
       cadShow();
+      return;
+    }
+    /* [auto] 汽车理论同理：题库在独立页，本页只给章节对照与跳转。 */
+    if (SID === AUTO_SID) {
+      if (typeof QZ !== "undefined" && QZ && QZ.on && typeof qzExit === "function") qzExit();
+      renderSubjects();
+      autoShow();
       return;
     }
     // 刷题模式下切科目：题库与进度都按科目隔离，回到设置页重新统计
@@ -47828,6 +47871,80 @@
     if (v) v.hidden = true;
     document.body.classList.remove("cadmode");
   }
+
+  /* ================= [auto] 汽车理论入口页（v4.59.0） ================= */
+  /* 题库在 汽车理论/汽车理论-理论基础题库.html，是独立单文件、自带答题记录。
+     这里刻意不读题库页的 localStorage：file:// 下各浏览器对 file 存储的隔离方式不一样，
+     读不到就会显示 0 进度，比不显示更误导。所以本页只做章节对照 + 跳转。
+     [题数] 必须和题库页一致；改题后跑 _tmp/autotheory-check.mjs，它会拿这两处对账。 */
+  var AUTO_CH = [
+    ["动力性", "1–7 讲", 23, "三指标、驱动力-阻力平衡图、附着率"],
+    ["燃油经济性", "8–11 讲", 14, "等速油耗为什么 U 形、燃油消耗率 b_e、循环工况"],
+    ["动力装置参数选定", "12–15 讲", 12, "功率取三者最大、最小/最大传动比与附着校核"],
+    ["制动性", "16–23 讲", 20, "I 曲线、β 线、同步附着系数 φ0"],
+    ["操纵稳定性", "24–38 讲", 22, "侧偏刚度、稳定性因数 K、过多转向为何危险"],
+    ["平顺性", "39–47 讲", 14, "路面谱换算、4–12.5 Hz 敏感区"],
+    ["通过性", "48 讲", 10, "挂钩牵引力、几何参数、四驱的边界"]
+  ];
+
+  function autoTotal() {
+    var n = 0, i;
+    for (i = 0; i < AUTO_CH.length; i++) n += AUTO_CH[i][2];
+    return n;
+  }
+
+  function autoRender() {
+    var box = byId("autoChapters"), info = byId("autoInfo"), tot = byId("autoTotal");
+    var i, row, c;
+    if (tot) tot.textContent = String(autoTotal());
+    if (info) {
+      info.textContent = "七章共 " + autoTotal() + " 题，含 12 道小计算（笔算后自己判分）。" +
+        "题库页自带公式速查与 21 张名词卡，答错当场出解析。";
+    }
+    if (!box) return;
+    box.innerHTML = "";
+    box.appendChild(txt("h3", "", "七章与对应讲次"));
+    box.appendChild(txt("p", "cadsub", "讲次按 48 集分集列表；每章后面是该章最好能自己说清的一句话。"));
+    for (i = 0; i < AUTO_CH.length; i++) {
+      c = AUTO_CH[i];
+      row = el("div", "cadrow");
+      row.appendChild(txt("b", "", String(i + 1)));
+      row.appendChild(txt("span", "", c[0] + "（" + c[1] + "）→ " + c[3]));
+      row.appendChild(txt("em", "", c[2] + " 题"));
+      box.appendChild(row);
+    }
+  }
+
+  function autoShow() {
+    var v = byId("autoView"), go = byId("autoGo");
+    if (!v) return;
+    document.body.classList.add("automode");
+    v.hidden = false;
+    /* 本地直接开相邻文件；发布后题库页放在同级目录（auto-theory.html），
+       中文路径在部分服务器上会被转义成乱码，所以按协议分两套。 */
+    if (go) {
+      go.href = (location.protocol === "file:")
+        ? "汽车理论/汽车理论-理论基础题库.html"
+        : "auto-theory.html";
+    }
+    autoRender();
+  }
+
+  function autoHide() {
+    var v = byId("autoView");
+    if (v) v.hidden = true;
+    document.body.classList.remove("automode");
+  }
+
+  /* [auto] 自测出口：只读，不参与渲染（同 __reviewCad 先例） */
+  window.__reviewAuto = {
+    sid: function () { return AUTO_SID; },
+    chapters: function () { return AUTO_CH; },
+    total: autoTotal,
+    render: autoRender,
+    show: autoShow,
+    hide: autoHide
+  };
 
   /* [cad] 自测出口：只读，不参与渲染（同 __reviewEng 先例） */
   window.__reviewCad = {
