@@ -3,9 +3,12 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.64.0
+  APP_VERSION: 4.65.0
   DATA_VERSION: 2026-12-02
-  本次变更: （4.64.0）①今日学习台新增「错因组」一行：把本科目标了同一类错因（概念/边界/计算/审题/步骤）且还没改对的题，跨知识点凑成一组，一次最多 10 道。
+  本次变更: （4.65.0）①学习报告新增「学习日历 · 近 26 周」：一格一天、一列一周，颜色深浅＝当天动过的题数（1/8/20/40 四档），只读过讲义的那天画空心，本周还没到的留空。
+            ②统计一行给「动过 N 天 · 最长连续 M 天 · 本月 X 天」；导出的学习档案 .md 也带上这行，AI 家教一眼能看出有没有断签。
+            ③只读 SNAP 里已有的作答时间与讲义进度，不新增存储键、不改同步与快照；打印时不印这张图（纸上看不出深浅）。
+  上次变更: （4.64.0）①今日学习台新增「错因组」一行：把本科目标了同一类错因（概念/边界/计算/审题/步骤）且还没改对的题，跨知识点凑成一组，一次最多 10 道。
             ②只认未改对（改对过的不进池）；不满 2 道不单开一组；多类平手按「边界→计算→步骤→审题→概念」的既有顺序。
             ③开练沿用补漏档口径（选项保持原序），不新增任何存储键、不改同步与快照。
   上次变更: （4.63.0）①条件写冲突不再当失败：WebDAV / 自定义端点 PUT 带 If-Match 被 412 拒时，驱动层立刻重拉→合并→再写（最多 3 轮），这一发不算失败，两边改动都保住
@@ -1851,7 +1854,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.64.0">
+<meta name="app-version" content="4.65.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -4413,9 +4416,30 @@
   .reprt{display:inline-block;margin-right:8px;color:var(--ink3);font-size:11px;
     font-variant-numeric:tabular-nums}
   .reprs{color:var(--ink)}
+  /* [heat] 学习日历：26 列 × 7 行的方块图（列＝周、行＝周一→周日）。
+     颜色深浅只表达「当天动了多少」，不引入新色相——用 --accent 的透明度分四档；
+     只读过讲义没做题的那天画空心，跟「没动」区分开。 */
+  .hm{display:flex;gap:3px;margin:8px 0 2px;overflow-x:auto;padding:0 0 3px}
+  .hmcol{display:flex;flex-direction:column;gap:3px;flex:0 0 auto}
+  .hmcell{display:block;width:10px;height:10px;border-radius:2px;background:transparent;
+    border:1px solid var(--line2);box-sizing:border-box}
+  .hmcell[data-l="0"]{background:transparent}
+  .hmcell[data-l="1"]{background:var(--accent);border-color:var(--accent);opacity:.30}
+  .hmcell[data-l="2"]{background:var(--accent);border-color:var(--accent);opacity:.52}
+  .hmcell[data-l="3"]{background:var(--accent);border-color:var(--accent);opacity:.74}
+  .hmcell[data-l="4"]{background:var(--accent);border-color:var(--accent);opacity:1}
+  .hmcell[data-l="a"]{background:transparent;border-color:var(--accent);opacity:.55}
+  .hmcell[data-l="f"]{background:transparent;border-color:transparent}
+  .hmfoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 0;
+    font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
+  .hmkey{display:flex;align-items:center;gap:3px}
+  .hmkey .hmcell{width:9px;height:9px}
+  @media (max-width:520px){.hmcell{width:8px;height:8px}}
   @media print{
     .repbtn{display:none !important}
     .repday i{border-color:#999 !important;background:#eee !important}
+    /* 日历方块靠背景色表达深浅，纸上印不出来——宁可不印，也别印一版全灰看不懂的 */
+    .hm{display:none !important}
   }
 
   /* [ev] 判定依据：上结论、中算式、下逐题证据；只用现有灰阶与语义色，不引入新色相 */
@@ -44071,7 +44095,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.64.0";
+  var APP_VERSION = "4.65.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -60785,6 +60809,77 @@
   }
   function repYmd(ms) { return repDayKey(ms); }
 
+  /* [heat] 学习日历的数据：近 N 周，一天一格，26 列 × 7 行。
+     口径与「最近 7 天」「连续天数」同源，都是「这道题最近一次作答落在哪天」——
+     同一道题不会在同一天被数两次，重做一次就是把它的日期挪到今天。
+     q＝当天动过的题数（决定颜色深浅）；a＝当天只读了讲义/走完教学三拍（画空心）。
+     未来那几天（本周还没到）单独标 f，不参与任何统计。
+     全部从 SNAP 里现算：quiz 的 t、teach 的 t/lt，不新增存储、不落盘。 */
+  function repHeatCells(weeks) {
+    var W = qzNum(weeks) >= 4 ? qzNum(weeks) : 26, DAY = 86400000, out = [];
+    var now = nowMs(), today = new Date(now), i, ms, d, map = {}, cell;
+    today.setHours(0, 0, 0, 0);
+    var dow = (today.getDay() + 6) % 7;                 // 周一＝0
+    var todayMs = today.getTime();
+    var start = todayMs - (W * 7 - 1 - (6 - dow)) * DAY;  // 第一格必是周一
+    for (i = 0; i < W * 7; i++) {
+      ms = start + i * DAY;
+      d = new Date(ms);
+      cell = {
+        key: repDayKey(ms), ms: ms, q: 0, a: 0, lv: 0,
+        label: pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()),
+        fut: ms > todayMs
+      };
+      out.push(cell);
+      map[cell.key] = cell;
+    }
+    /* ① 作答：每道题一次（读 qzIdx 与统计口径同一套，这里只要「有没有做」） */
+    var idx = qzIdx(), sid, k, e, rec, dk;
+    for (sid in idx) {
+      if (!has0(idx, sid)) continue;
+      for (k in idx[sid]) {
+        if (!has0(idx[sid], k)) continue;
+        for (e in idx[sid][k]) {
+          if (!has0(idx[sid][k], e)) continue;
+          rec = qzRecOf(sid, idx[sid][k][e]);
+          if (!rec) continue;
+          dk = repDayKey(rec.t);
+          if (dk && map[dk]) map[dk].q++;
+        }
+      }
+    }
+    /* ② 读讲义 / 教学三拍：当天没做题也算「动过」，但只画空心 */
+    var tt = snap().teach || {}, row, when;
+    for (sid in tt) {
+      if (!has0(tt, sid)) continue;
+      for (k in tt[sid]) {
+        if (!has0(tt[sid], k)) continue;
+        row = tt[sid][k] || {};
+        when = qzNum(row.lt) > qzNum(row.t) ? row.lt : row.t;
+        dk = repDayKey(when);
+        if (dk && map[dk]) map[dk].a++;
+      }
+    }
+    var active = 0, best = 0, run = 0, month = 0, mPre = "";
+    var md = new Date(now);
+    mPre = md.getFullYear() + "-" + pad2(md.getMonth() + 1);
+    for (i = 0; i < out.length; i++) {
+      cell = out[i];
+      if (cell.fut) { cell.lv = "f"; run = 0; continue; }
+      if (cell.q >= 40) cell.lv = 4;
+      else if (cell.q >= 20) cell.lv = 3;
+      else if (cell.q >= 8) cell.lv = 2;
+      else if (cell.q >= 1) cell.lv = 1;
+      else cell.lv = cell.a ? "a" : 0;
+      if (cell.q || cell.a) {
+        active++; run++;
+        if (run > best) best = run;
+        if (cell.key.indexOf(mPre) === 0) month++;
+      } else run = 0;
+    }
+    return { cells: out, active: active, best: best, month: month, weeks: W };
+  }
+
   function repStats() {
     var out = {
       recN: 0, recPts: 0, recRate: 0,
@@ -61057,6 +61152,57 @@
     return box;
   }
 
+  /* [heat] 学习日历小节：26 周方块图 + 一行统计 + 图例。
+     它回答的是「我是不是一直在动」——不看做了多少题，先看有没有断。 */
+  function repCalSec() {
+    var box = el("div", "repsec"), h = repHeatCells(26), i, c, col;
+    box.appendChild(txt("h3", "", "学习日历 · 近 26 周"));
+    var wrap = el("div", "hm");
+    wrap.setAttribute("role", "img");
+    wrap.setAttribute("aria-label", "近 26 周学习日历：动过 " + h.active + " 天，最长连续 " + h.best + " 天");
+    for (i = 0; i < h.cells.length; i++) {
+      if (i % 7 === 0) { col = el("div", "hmcol"); wrap.appendChild(col); }
+      c = el("i", "hmcell");
+      c.setAttribute("data-l", String(h.cells[i].lv));
+      c.title = h.cells[i].fut ? h.cells[i].label + " · 还没到"
+        : h.cells[i].key + " · " + (h.cells[i].q ? h.cells[i].q + " 题"
+          : (h.cells[i].a ? "只读了讲义" : "没动"));
+      col.appendChild(c);
+    }
+    box.appendChild(wrap);
+
+    var foot = el("div", "hmfoot");
+    foot.appendChild(txt("span", "", h.active
+      ? "动过 " + h.active + " 天 · 最长连续 " + h.best + " 天 · 本月 " + h.month + " 天"
+      : "还没有记录"));
+    var key = el("div", "hmkey");
+    key.appendChild(txt("span", "", "少"));
+    for (i = 0; i <= 4; i++) {
+      c = el("i", "hmcell");
+      c.setAttribute("data-l", String(i));
+      key.appendChild(c);
+    }
+    key.appendChild(txt("span", "", "多"));
+    key.title = "颜色越深＝当天动过的题越多（1 / 8 / 20 / 40 题四档）";
+    foot.appendChild(key);
+    var hollow = el("div", "hmkey");
+    c = el("i", "hmcell");
+    c.setAttribute("data-l", "a");
+    hollow.appendChild(c);
+    hollow.appendChild(txt("span", "", "只读了讲义"));
+    foot.appendChild(hollow);
+    box.appendChild(foot);
+
+    if (!h.active) {
+      box.appendChild(txt("p", "repempty",
+        "还没有任何记录。刷第一组题、或读完一节课，这里就会亮起第一格。"));
+    } else {
+      box.appendChild(txt("p", "repempty",
+        "一格一天，一列一周（从上到下＝周一→周日）。空闲断没断，比做了多少题更要紧。"));
+    }
+    return box;
+  }
+
   function repReflSec(st) {
     var box = el("div", "repsec"), i;
     box.appendChild(txt("h3", "", "我写下的反思"));
@@ -61147,6 +61293,7 @@
     body.appendChild(repWeakSec(st));
     body.appendChild(repWhySec(st));
     body.appendChild(repDaySec(st));
+    body.appendChild(repCalSec());   // [heat] 26 周日历：先看断没断，再看做了多少
 
     var sec1 = el("div", "repsec");
     sec1.appendChild(txt("h3", "", "复述"));
@@ -61227,6 +61374,9 @@
     L.push("# 学习档案 · " + repYmd(nowMs()));
     L.push("");
     L.push("> 由本机「学习软件」（单文件离线版）导出。");
+    /* [heat] 节奏一行：AI 家教最先该知道的不是我做了多少题，而是我有没有在动 */
+    var hh = repHeatCells(26);
+    L.push("> 近 26 周动过 " + hh.active + " 天，最长连续 " + hh.best + " 天，本月 " + hh.month + " 天。");
     L.push("> 共 " + st.quiz.done + " 条作答记录" +
       (st.days ? "，跨度 " + st.days + " 天" : "") +
       (st.first ? "（" + repYmd(st.first) + " 起，最后一次 " + repYmd(st.last) + "）" : "") + "。");
@@ -61397,6 +61547,8 @@
     },
     lyOf: qzLyOf, targetLy: qzTargetLy, lyName: function (v) { return LY_NAME[v] || ""; },
     report: repStats, renderReport: renderReport, openReport: openReport, closeReport: closeReport,
+    /* [heat] 学习日历：26 周方块图的数据口子（结构、分档、连续天数都从这里验） */
+    heat: repHeatCells,
     /* [arc] 学习档案：Markdown 全文只从这一个口子取，自测不用猜内部变量 */
     archiveMd: repMarkdown,
     /* [today] 今日路线：路由与开练都从这两个口子读 */
