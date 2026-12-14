@@ -3,9 +3,12 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.61.0
+  APP_VERSION: 4.62.0
   DATA_VERSION: 2026-12-02
-  本次变更: （4.61.0）①新增「导出复习库」：一知识点一个 .md 打包成 store 模式 zip（零依赖手写 UTF-8 + CRC32），格式照 Joplin 三段式——首行标题、正文、末尾 key: value 元数据块，正文里出现「xxx: yyy」也不会被误读
+  本次变更: （4.62.0）①同步合并出新规则：两端都在「上次同步成功之后」改过同一条笔记、文本又不同时，不再按时间静默取新，两份都留；从没同步过（或刚升级）一律不判冲突，宁可漏报也不给人假冲突
+            ②学习报告新增「笔记冲突」一节：一条一张卡、本机与云端两份并排带时间，各一个「用这条」写回正式笔记；选过的那一对记进 skip，不会下次同步又冒出来
+            ③冲突存本机 review.notes.clash.v1（最多 40 条，不进快照、不走同步）；合并发现冲突时弹提示并指路，抽屉开着会顺手重画
+  上次变更: （4.61.0）①新增「导出复习库」：一知识点一个 .md 打包成 store 模式 zip（零依赖手写 UTF-8 + CRC32），格式照 Joplin 三段式——首行标题、正文、末尾 key: value 元数据块，正文里出现「xxx: yyy」也不会被误读
             ②每科带 00-目录.md（编号/章节/等级/掌握度/分数/例题数），根目录 README.md 说明用法；空科目（大学英语、CAD 自学这类虚拟科目）不建空目录
             ③HTML→Markdown 只转白名单标签，题干里 <x<2)、<k_{sp}> 这类裸小于号原样保留（整段去标签会把公式吃掉）；笔记与刷题记录一并写进 md，元数据带 mastery/score/quiz/noted
   上次变更: （4.60.0）军理题库补 23 题（薛永生第三次作业 68—97 题，409 题）：
@@ -1842,7 +1845,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.61.0">
+<meta name="app-version" content="4.62.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -4355,6 +4358,15 @@
   .repbar{flex:1 1 100%;height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:2px}
   .repbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
   .repempty{margin:0;font-size:12.5px;line-height:1.7;color:var(--ink2)}
+
+  /* [clash] 笔记冲突：两端都改过同一条时，两份并排摆着让你选，不静默取新 */
+  .clashitem{border:1px solid var(--line2);border-radius:8px;padding:10px;margin:0 0 10px}
+  .clashname{margin:0 0 8px;font-size:12.5px;line-height:1.55;color:var(--ink2)}
+  .clashpair{display:flex;gap:8px;flex-wrap:wrap}
+  .clashside{flex:1 1 190px;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--chip)}
+  .clashtag{display:block;font-size:11.5px;color:var(--ink3);margin:0 0 4px}
+  .clashtext{margin:0 0 8px;font-size:12.5px;line-height:1.6;color:var(--ink);
+    white-space:pre-wrap;word-break:break-word;max-height:132px;overflow:auto}
 
   /* [arc] 学习档案：四科表 / 近七天柱 / 薄弱行按钮 / 反思摘录 */
   .reptbl{width:100%;border-collapse:collapse;margin:2px 0 4px;font-size:12.5px;font-variant-numeric:tabular-nums}
@@ -44051,7 +44063,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.61.0";
+  var APP_VERSION = "4.62.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -49211,7 +49223,7 @@
     return true;
   }
 
-  function mergeSnapshot(local, remote) {
+  function mergeSnapshot(local, remote, since, sink) {
     if (!local && !remote) return null;
     if (!local) return snapFillPlain(snapFillTeach(snapFillCalib(snapFillQuiz(snapFillNotes(cloneSnap(remote))))));
     if (!remote) return snapFillPlain(snapFillTeach(snapFillCalib(snapFillQuiz(snapFillNotes(cloneSnap(local))))));
@@ -49224,7 +49236,7 @@
       updatedAt: Math.max(lt, rt),
       mastery: mergeMap(local.mastery, remote.mastery),
       favs: mergeMap(local.favs, remote.favs),
-      notes: mergeTextMap(local.notes, remote.notes),   // [note] 逐条按 t 取大；空文本墓碑参与比较
+      notes: mergeTextMap(local.notes, remote.notes, since, sink),   // [note][clash] 逐条按 t 取大；冲突另存一份到 sink，空文本墓碑也参与比较
       quiz: mergeQuizMap(dropReset(local.quiz, qr), dropReset(remote.quiz, qr)),   // [sync] 逐题合并
       quizReset: qr,
       calib: mergeCalibMap(local.calib, remote.calib),   // [calib] 校准历史按科目取并集
@@ -50841,7 +50853,17 @@
     if (!remote) return false;
     observeSnapClock(remote);
     var before = snap();
-    var merged = mergeSnapshot(before, remote);
+    /* [clash] since 取上次同步成功的时间：只有「那次之后两边都动过」才可能是真冲突。
+       从没同步过（lastSyncAt 为空）时 since = 0，一律不判冲突。 */
+    var sink = [], since = normT(syncMeta().lastSyncAt), i, added = 0;
+    var merged = mergeSnapshot(before, remote, since, sink);
+    if (sink.length) {
+      for (i = 0; i < sink.length; i++) if (clashAdd(sink[i])) added++;
+      if (added) {
+        toastSync("两端都改过 " + added + " 条笔记，两份都留着：⋯ → 学习报告 → 笔记冲突", 6400);
+        if (typeof renderReport === "function" && byId("repDrawer") && !byId("repDrawer").hidden) renderReport();
+      }
+    }
     if (!sameProgress(merged, before)) {
       SNAP = merged;
       commitSnap(merged.updatedAt);
@@ -52413,7 +52435,63 @@
       : { text: String(b.text == null ? "" : b.text), t: normT(b.t) };
   }
 
-  function mergeTextMap(L, R) {
+  /* ---------- [clash] 笔记冲突箱 ----------
+     为什么需要：两台设备都改了同一条笔记，mergeTextMap 按 t 取大＝晚的那份赢，
+     早改的那份直接消失，而且没人知道。规则改成：两侧都在「上次同步成功之后」改过、
+     文本又不同，就判定为冲突，两份都留在这里等你自己选一份。
+     存在本机 localStorage：冲突是这台设备上的待处理事项，不进快照、不走同步——
+     否则两端口径会互相污染，冲突还会被当成进度推来推去。 */
+  var LS_CLASH = "review.notes.clash.v1";
+  var CLASH_MAX = 40;
+
+  function clashRaw() {
+    var o = lsGet(LS_CLASH, null);
+    if (!o || typeof o !== "object") return { v: 1, list: [], skip: [] };
+    if (!o.list || Object.prototype.toString.call(o.list) !== "[object Array]") o.list = [];
+    if (!o.skip || Object.prototype.toString.call(o.skip) !== "[object Array]") o.skip = [];
+    return o;
+  }
+  function clashSig(c) {
+    return c.sid + "|" + c.key + "|" + normT(c.local && c.local.t) + "|" + normT(c.remote && c.remote.t);
+  }
+  function clashList() { return clashRaw().list; }
+  function clashCount() { return clashList().length; }
+  /* 返回是否真的新进箱：已选过的那一对（同一组 t）不再冒出来 */
+  function clashAdd(c) {
+    var o = clashRaw(), i, sig = clashSig(c);
+    for (i = 0; i < o.skip.length; i++) if (o.skip[i] === sig) return false;
+    for (i = 0; i < o.list.length; i++) {
+      if (o.list[i].sid === c.sid && o.list[i].key === c.key) { o.list[i] = c; lsSet(LS_CLASH, o); return true; }
+    }
+    o.list.unshift(c);
+    if (o.list.length > CLASH_MAX) o.list = o.list.slice(0, CLASH_MAX);
+    lsSet(LS_CLASH, o);
+    return true;
+  }
+  function clashDrop(sid, key) {
+    var o = clashRaw(), out = [], i;
+    for (i = 0; i < o.list.length; i++) if (!(o.list[i].sid === sid && o.list[i].key === key)) out.push(o.list[i]);
+    o.list = out;
+    lsSet(LS_CLASH, o);
+  }
+  /* 选一份写回正式笔记；另一份丢弃。写回走 setNote，t 取当前＝算一次新编辑，下一次同步会覆盖远端。 */
+  function clashResolve(sid, key, side) {
+    var o = clashRaw(), i, c = null, out = [];
+    for (i = 0; i < o.list.length; i++) {
+      if (o.list[i].sid === sid && o.list[i].key === key) c = o.list[i];
+      else out.push(o.list[i]);
+    }
+    if (!c) return false;
+    var pick = (side === "remote" ? c.remote : c.local) || { text: "" };
+    setNote(sid, key, pick.text);
+    o.skip.unshift(clashSig(c));
+    if (o.skip.length > 60) o.skip = o.skip.slice(0, 60);
+    o.list = out;
+    lsSet(LS_CLASH, o);
+    return true;
+  }
+
+  function mergeTextMap(L, R, since, sink) {
     var out = {}, sids = {}, sid, k, n, e;
     L = L || {}; R = R || {};
     for (sid in L) if (has0(L, sid)) sids[sid] = 1;
@@ -52426,6 +52504,16 @@
       for (k in keys) if (has0(keys, k)) {
         e = pickText(lm[k], rm[k]);
         if (e) { m[k] = e; n++; }
+        /* [clash] since > 0 才算「上次同步之后的改动」；since = 0（从没同步过 / 刚升级）一律不判冲突，
+           宁可漏报也不要在升级瞬间给人一堆假冲突。 */
+        if (sink && since > 0 && lm[k] && rm[k]) {
+          var ta = normT(lm[k].t), tb = normT(rm[k].t);
+          var xa = String(lm[k].text == null ? "" : lm[k].text);
+          var xb = String(rm[k].text == null ? "" : rm[k].text);
+          if (ta > since && tb > since && xa !== xb) {
+            sink.push({ sid: sid, key: k, at: nowMs(), local: { text: xa, t: ta }, remote: { text: xb, t: tb } });
+          }
+        }
       }
       if (n) out[sid] = m;
     }
@@ -60868,6 +60956,66 @@
     return box;
   }
 
+  /* [clash] 学习报告里的一节：一条冲突一张卡，两份并排，各一个「用这条」 */
+  function clashNameOf(c) {
+    var name = "", subName = "", i, j, sub, kidS = noteKeyKid(c.key);
+    for (i = 0; i < DATA.subjects.length; i++) {
+      sub = DATA.subjects[i];
+      if (sub.id !== c.sid) continue;
+      subName = sub.name || sub.id;
+      for (j = 0; j < (sub.knowledgePoints || []).length; j++) {
+        if (sub.knowledgePoints[j].id === kidS) name = sub.knowledgePoints[j].name || kidS;
+      }
+    }
+    if (!name) name = kidS || String(c.key);
+    var idx = noteKeyIdx(c.key);
+    return (subName ? subName + " · " : "") + name + (idx >= 0 ? " · 第 " + (idx + 1) + " 题的笔记" : "");
+  }
+
+  function clashSideNode(c, side) {
+    var box = el("div", "clashside");
+    var e = (side === "remote" ? c.remote : c.local) || { text: "", t: 0 };
+    var tx = String(e.text == null ? "" : e.text);
+    box.appendChild(txt("span", "clashtag", (side === "remote" ? "云端" : "本机") + " · " + fmtTime(e.t)));
+    box.appendChild(txt("p", "clashtext", tx ? (tx.length > 400 ? tx.slice(0, 400) + "…" : tx) : "（这条是空的）"));
+    /* 热区守 44px：这是要点的按钮，别用 btn small（38px，手机上偏小） */
+    var b = txt("button", "btn", "用这条");
+    b.type = "button";
+    b.addEventListener("click", function () {
+      if (!clashResolve(c.sid, c.key, side)) { qzToast("这条已经处理过了"); return; }
+      qzToast("已写回" + (side === "remote" ? "云端" : "本机") + "那份");
+      renderReport();
+      renderAll();
+    });
+    box.appendChild(b);
+    return box;
+  }
+
+  function repClashSec() {
+    var sec = el("div", "repsec"), list = clashList(), i, c, it, pair;
+    sec.id = "repClash";
+    sec.appendChild(txt("h3", "", "笔记冲突" + (list.length ? " · " + list.length : "")));
+    if (!list.length) {
+      sec.appendChild(txt("p", "repempty",
+        "没有冲突。两台设备在上次同步之后都改过同一条笔记时，这里会并排留两份，由你选一份写回。"));
+      return sec;
+    }
+    sec.appendChild(txt("p", "repempty",
+      "同步时发现两端都改过同一条笔记。两份都没丢：选一份写回正式笔记，另一份丢掉。"));
+    for (i = 0; i < list.length; i++) {
+      c = list[i];
+      it = el("div", "clashitem");
+      it.title = c.sid + " · " + c.key;
+      it.appendChild(txt("p", "clashname", clashNameOf(c)));
+      pair = el("div", "clashpair");
+      pair.appendChild(clashSideNode(c, "local"));
+      pair.appendChild(clashSideNode(c, "remote"));
+      it.appendChild(pair);
+      sec.appendChild(it);
+    }
+    return sec;
+  }
+
   function renderReport() {
     var body = byId("repBody"), tip = byId("repHint"), st = repStats(), i;
     if (!body) return;
@@ -60928,6 +61076,7 @@
     body.appendChild(sec4);
 
     body.appendChild(repReflSec(st));
+    body.appendChild(repClashSec());   // [clash] 有冲突才长内容，没冲突只留一行说明
 
     var acts = el("div", "essacts");
     var b = el("button", "btn small primary");
@@ -62357,6 +62506,9 @@
     engStopAudio: engStopAudio,
     fullBackupObject: fullBackupObject, validSnap: validSnap, mergeSnapshot: mergeSnapshot,
     navGlobalBuild: navGlobalBuild, navOpenRow: navOpenRow, navSetGlobal: navSetGlobal,
+    /* [clash] 笔记冲突：合并判定与冲突箱都要能独立驱动，不靠真实网络造冲突 */
+    clashList: clashList, clashAdd: clashAdd, clashResolve: clashResolve, clashDrop: clashDrop,
+    clashCount: clashCount, clashSig: clashSig, renderReport: renderReport,
     engBuild: engBuild, engMark: engMark,
     engState: function () { return ENG_ST; }, qzState: function () { return QZ; },
     snap: snap, subjects: function () { return DATA.subjects; }, kpMap: kpMap,
