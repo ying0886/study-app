@@ -3,9 +3,12 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.63.0
+  APP_VERSION: 4.64.0
   DATA_VERSION: 2026-12-02
-  本次变更: （4.63.0）①条件写冲突不再当失败：WebDAV / 自定义端点 PUT 带 If-Match 被 412 拒时，驱动层立刻重拉→合并→再写（最多 3 轮），这一发不算失败，两边改动都保住
+  本次变更: （4.64.0）①今日学习台新增「错因组」一行：把本科目标了同一类错因（概念/边界/计算/审题/步骤）且还没改对的题，跨知识点凑成一组，一次最多 10 道。
+            ②只认未改对（改对过的不进池）；不满 2 道不单开一组；多类平手按「边界→计算→步骤→审题→概念」的既有顺序。
+            ③开练沿用补漏档口径（选项保持原序），不新增任何存储键、不改同步与快照。
+  上次变更: （4.63.0）①条件写冲突不再当失败：WebDAV / 自定义端点 PUT 带 If-Match 被 412 拒时，驱动层立刻重拉→合并→再写（最多 3 轮），这一发不算失败，两边改动都保住
             ②Gist 不再复用「刚拉到的那份远端」：它的 PATCH 不吃 If-Match，必须每轮重新拉，否则从拉取到写入之间的空窗会被别的设备写穿；有条件写的通道仍复用，省一次 GET
             ③三轮都被抢先时明确报「改动留在本机，稍后自动重试」，不再让人以为配置坏了；同步面板补一句并发说明
   上次变更: （4.62.0）①同步合并出新规则：两端都在「上次同步成功之后」改过同一条笔记、文本又不同时，不再按时间静默取新，两份都留；从没同步过（或刚升级）一律不判冲突，宁可漏报也不给人假冲突
@@ -1848,7 +1851,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.63.0">
+<meta name="app-version" content="4.64.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -3439,6 +3442,8 @@
   .tdread .rdmain{flex:1 1 140px;min-width:0}
   .tdread .rdname{font-size:13px;line-height:1.55;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
   .tdread .rdwhy{margin-top:2px;font-size:11.5px;line-height:1.6;color:var(--ink2)}
+  /* [whydrill] 路线里的「错因组」：与「读讲义」同样是另一类任务，用 --warn 把两类框区分开 */
+  .tdread.tdwhygrp .rdtag{border-color:var(--warn);color:var(--warn)}
   @media (max-width:420px){
     .tdrow{grid-template-columns:16px 1fr auto;gap:6px}
     .tdname{font-size:13px}
@@ -44066,7 +44071,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.63.0";
+  var APP_VERSION = "4.64.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -54792,6 +54797,44 @@
     qzStartRun(only, m === "wrong" ? "考点错题" : (m === "ever" ? "考点曾错过" : "考点练习"), kid, m);
   }
 
+  /* ---------- [whydrill] 错因组：跨知识点的错因簇 ---------- */
+  /* 一个错因就是那一个「坑」，题是它的多个实例（同 qzPracticeKp 的 [reuse] 口径）。
+     区别只在范围与入口：那边限定在一个考点、由卡片的「错题」触发；
+     这边放开到全科目、由今日学习台触发，专门回答「我老在『边界』翻车，给我连着做几道」。
+     只收「还没改对」（rec.r !== 1）——改对过的同类题重做没有信息量；
+     排序只按最近一次错答时间：错因已经锁定，同类连做比按知识点分散更有用。 */
+  function qzWhyPoolOf(sid, code) {
+    var pool = qzPoolOf(sid), out = [], i, rec;
+    if (!qzWhyCode(code)) return out;
+    for (i = 0; i < pool.length; i++) {
+      rec = qzRecOf(sid, pool[i].key);
+      if (!rec || rec.r === 1) continue;
+      if (!qzWhyOn(rec, code)) continue;
+      out.push(pool[i]);
+    }
+    out.sort(function (a, b) {
+      var ra = qzRecOf(sid, a.key) || {}, rb = qzRecOf(sid, b.key) || {};
+      return qzNum(rb.wt || rb.t) - qzNum(ra.wt || ra.t);
+    });
+    return out;
+  }
+  function qzWhyDrill(sid, code) {
+    if (!QZ_READY) return;
+    var cd = qzWhyCode(code);
+    if (!cd) return;
+    var out = qzWhyPoolOf(sid, code), all = out.length, i;
+    if (!all) { qzToast("这一类错因没有还没改对的题了"); return; }
+    /* 多了就截前 N 道：一轮 25 道会变成又一张卷子，与「补漏」的定位不符；
+       截断要说清楚总数，别让人以为刷完就干净了。 */
+    if (out.length > TD_WHY_MAX) out = out.slice(0, TD_WHY_MAX);
+    for (i = 0; i < out.length; i++) out[i].nsh = true;   // [order] 同补漏：选项保持原序
+    qzEnter();
+    qzStartRun(out, "错因 · " + cd.label, "", "");
+    if (all > out.length) {
+      qzToast("「" + cd.label + "」还没改对的有 " + all + " 道，这一组先刷最近错的 " + out.length + " 道", 3200);
+    }
+  }
+
   /* ---------- 视图切换 ---------- */
   var qzBtn = byId("quizBtn");
   var qzView = byId("quizView");
@@ -57733,6 +57776,9 @@
      [fsrs] 补漏打分里的「遗忘」项由遗忘曲线给（到期题 ×2 ＋ 最急那道 (1−R)×6），
      不再只看「距上次多少天」——同名但难度不同的题，不该按同一个天数对待。 */
   var TD_FIX_MAX = 3, TD_NEW_MAX = 2, TD_PER_KP = 3, TD_REV_MAX = 2, TD_PART_MAX = 1;
+  /* [whydrill] 错因组：至少 2 道未改对才值得单开一组（1 道不如直接点那个点的「练」）；
+     一次最多 10 道，多了分成几轮，别把一轮变成一张卷。 */
+  var TD_WHY_MIN = 2, TD_WHY_MAX = 10;
   /* 今日路线算出的「指路话」，由 renderToday 写、renderGrowth 复用（成长卡重绘后要再写一次） */
   var TODAY_TIP = "";
   function paintGrowthTip() {
@@ -57822,7 +57868,7 @@
   }
 
   function todayRoute(sid) {
-    var out = { fix: [], rev: [], fresh: [], read: null, questions: 0, empty: "" }, i, j, k, mt, days, lv, sc, n;
+    var out = { fix: [], rev: [], fresh: [], read: null, why: null, questions: 0, empty: "" }, i, j, k, mt, days, lv, sc, n;
     var sub = subjectById(sid);
     if (!sub || !QZ_READY) { out.empty = "本科目没有题库，今日路线用不上"; return out; }
     var cand = [], now = nowMs(), list = qzMasteryList(sid);
@@ -57876,6 +57922,32 @@
     }
     out.fix = fixC;
     out.rev = revC;
+
+    /* ①.5 [whydrill] 错因组：跨知识点把「同一个坑」凑成一组。
+       上面补漏挑的是「点」，一个点里 3 道题可能各错各的；这里反过来——按错因挑题，
+       概念/边界打通的题连着做，才看得出「这十道错的是同一件事」。
+       只认「还没改对」（rec.r !== 1）的题：已经改对的同类题重做一遍没有信息量。
+       口径全部现算、不新增存储：科目内按错因计数，取最多的那一类，平手按 WHY_CODES 顺序。
+       门槛 TD_WHY_MIN：只有 1 道时不单开一组，点那个点的「练」就够了。 */
+    var whyPool = {}, whyRec, wn;
+    for (i = 0; i < poolAll.length; i++) {
+      whyRec = qzRecOf(sid, poolAll[i].key);
+      if (!whyRec || whyRec.r === 1 || !whyRec.wh) continue;
+      for (j = 0; j < WHY_CODES.length; j++) {
+        if (!qzWhyOn(whyRec, WHY_CODES[j].k)) continue;
+        if (!whyPool[WHY_CODES[j].k]) whyPool[WHY_CODES[j].k] = 0;
+        whyPool[WHY_CODES[j].k]++;
+      }
+    }
+    var bestWhy = null;
+    for (j = 0; j < WHY_CODES.length; j++) {
+      wn = whyPool[WHY_CODES[j].k] || 0;
+      if (wn < TD_WHY_MIN) continue;
+      if (!bestWhy || wn > bestWhy.n) {
+        bestWhy = { code: WHY_CODES[j].k, label: WHY_CODES[j].label, tip: WHY_CODES[j].tip, n: wn };
+      }
+    }
+    out.why = bestWhy;
 
     /* ② 推进：段序就是课程顺序，走两遍——
        第一遍只收「一道题都没答过」的点（状态 new），最多 2 个；
@@ -57975,6 +58047,26 @@
     })(p.kid, p.tag !== "复习");
     li.appendChild(b);
     return li;
+  }
+
+  /* [whydrill] 错因组那一行：虚线框 + 警示色标签，与「读讲义」同形但不同类。
+     按钮只给一个动作——把本科目这类错因的未改对题凑成一组连做。 */
+  function todayWhyRow(w) {
+    var rd = el("div", "tdread tdwhygrp");
+    rd.appendChild(txt("span", "rdtag", "错因组"));
+    var dm = el("div", "rdmain");
+    dm.appendChild(txt("div", "rdname", w.label + " · " + w.n + " 道还没改对"));
+    dm.appendChild(txt("div", "rdwhy", w.tip));
+    rd.appendChild(dm);
+    var b = txt("button", "tdbtn", "一起刷");
+    b.type = "button";
+    b.title = "把本科目标了「" + w.label + "」且还没改对的题跨知识点凑成一组（最多 " + TD_WHY_MAX + " 道）";
+    b.setAttribute("data-why-go", w.code);
+    (function (code) {
+      b.addEventListener("click", function () { qzWhyDrill(SID, code); });
+    })(w.code);
+    rd.appendChild(b);
+    return rd;
   }
 
   /* [v3.95.0] 连续学习天数 + 今日已练题数：从既有记录现算（刷题 wt / 教学与讲义进度 t·lt），
@@ -58080,6 +58172,9 @@
       for (i = 0; i < picks.length; i++) ol.appendChild(todayRow(picks[i], i));
       box.appendChild(ol);
     }
+
+    /* [whydrill] 错因组：与上面「按点练」并列的另一条路——按「错在哪」挑题，跨知识点 */
+    if (r.why) box.appendChild(todayWhyRow(r.why));
 
     /* [lect] 读讲义：与上面「练」分开列，虚线框 + 单独的「去读」 */
     if (r.read) {
@@ -61461,6 +61556,8 @@
     /* [why] 丢分归因：打标/取消、按类取题、汇总、两个面板重绘 */
     whyOn: qzWhyOn, whySet: qzWhySetByKey, whyCount: qzWhyCount, whyList: qzWhyList,
     whyStat: qzWhyStat, whyCodes: WHY_CODES, renderWhy: qzRenderWhy, mergeWhy: mergeWhyMap,
+    /* [whydrill] 错因组：取池与开练 */
+    whyPool: qzWhyPoolOf, whyDrill: qzWhyDrill,
     whyBar: qzWhyBar, selfJudge: qzSelf,
     reflectList: qzReflectList, renderReflect: qzRenderReflect,
     /* [recall] 回忆模式 */
