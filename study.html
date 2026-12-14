@@ -3,9 +3,12 @@
   study.html — 学习软件（单文件，file:// 可直接打开，离线可用）
   文件名: 2026-10-23 「复习界面.html」→「review.html」；2026-11-02 →「study.html」（学习软件）。
           线上同址改为 study.html，review.html 保留一个跳转页，旧链接与旧副本的「立即更新」仍可用。
-  APP_VERSION: 4.62.0
+  APP_VERSION: 4.63.0
   DATA_VERSION: 2026-12-02
-  本次变更: （4.62.0）①同步合并出新规则：两端都在「上次同步成功之后」改过同一条笔记、文本又不同时，不再按时间静默取新，两份都留；从没同步过（或刚升级）一律不判冲突，宁可漏报也不给人假冲突
+  本次变更: （4.63.0）①条件写冲突不再当失败：WebDAV / 自定义端点 PUT 带 If-Match 被 412 拒时，驱动层立刻重拉→合并→再写（最多 3 轮），这一发不算失败，两边改动都保住
+            ②Gist 不再复用「刚拉到的那份远端」：它的 PATCH 不吃 If-Match，必须每轮重新拉，否则从拉取到写入之间的空窗会被别的设备写穿；有条件写的通道仍复用，省一次 GET
+            ③三轮都被抢先时明确报「改动留在本机，稍后自动重试」，不再让人以为配置坏了；同步面板补一句并发说明
+  上次变更: （4.62.0）①同步合并出新规则：两端都在「上次同步成功之后」改过同一条笔记、文本又不同时，不再按时间静默取新，两份都留；从没同步过（或刚升级）一律不判冲突，宁可漏报也不给人假冲突
             ②学习报告新增「笔记冲突」一节：一条一张卡、本机与云端两份并排带时间，各一个「用这条」写回正式笔记；选过的那一对记进 skip，不会下次同步又冒出来
             ③冲突存本机 review.notes.clash.v1（最多 40 条，不进快照、不走同步）；合并发现冲突时弹提示并指路，抽屉开着会顺手重画
   上次变更: （4.61.0）①新增「导出复习库」：一知识点一个 .md 打包成 store 模式 zip（零依赖手写 UTF-8 + CRC32），格式照 Joplin 三段式——首行标题、正文、末尾 key: value 元数据块，正文里出现「xxx: yyy」也不会被误读
@@ -1845,7 +1848,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="app-version" content="4.62.0">
+<meta name="app-version" content="4.63.0">
 <title>学习软件</title>
 <!-- katex-bundle:css:start -->
 <!-- KaTeX 0.19.0 · 公式样式与字体（base64 内嵌，共 20 个 woff2） -->
@@ -44063,7 +44066,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "4.62.0";
+  var APP_VERSION = "4.63.0";
   var DATA_VERSION = "2026-11-25";
   /* 产品名：只在「产品名出现的地方」用它——科目名仍是科目名。
      页面标题、打印页眉页脚、导出文件名、空状态文案都读这一个常量，改名只改这里。 */
@@ -49456,29 +49459,44 @@
   }
 
   // [sync] 通用驱动：先读→合并→再写→回读校验，最多 3 轮（自愈，避免与他端并发互相覆盖）
-  // [sync] known：调用方刚拉到的远端快照。传了就直接用，省掉一次重复 GET
-  //        （一次全量同步原本是 4 个往返，慢网下光等待就十几秒）。
+  // [sync] known：调用方刚拉到的远端快照。只给「有条件写」的通道复用（省一次 GET）——
+  //        这类通道 PUT 带 If-Match，服务端会用 412 拦住被抢先的情况；
+  //        没有条件写的通道（Gist 的 PATCH 不吃 If-Match）必须每轮重新拉，
+  //        否则「刚拉到」到「真正写」之间的时间窗里别人写的那一发会被静静盖掉。
   function adapterDriver(ad, local, known) {
-    var rounds = 0;
-    function round(cur, remoteIn) {
+    var rounds = 0, cond = !!ad.cond;
+    var reuse = (cond && known !== undefined) ? known : undefined;
+    function round(cur) {
       rounds++;
-      var reader = (remoteIn === undefined) ? ad.get() : Promise.resolve(remoteIn);
+      var reader = (rounds === 1 && reuse !== undefined) ? Promise.resolve(reuse) : ad.get();
       return reader.then(function (remote) {
         observeSnapClock(remote);
         var merged = remote ? mergeSnapshot(cur, remote) : cloneSnap(cur);
         if (!merged.deviceId) merged.deviceId = deviceInfo().id;
         var changed = !remote || !sameProgress(merged, remote) || normT(merged.updatedAt) > normT(remote.updatedAt);
         if (!changed) return { snap: merged, changed: false, rounds: rounds, remote: remote };
-        return ad.put(merged).then(function () {
-          return ad.get();
-        }).then(function (back) {
-          if (back && sameProgress(merged, back)) return { snap: merged, changed: true, rounds: rounds, remote: back };
-          if (rounds < 3) return round(back ? mergeSnapshot(merged, back) : merged);
-          throw sErr("verify", "推送后回读校验不一致：远端可能被其他设备同时改写，请稍后重试");
+        var conflicted = false;
+        return Promise.resolve(ad.put(merged)).catch(function (err) {
+          /* [p2] 条件写被服务端拒（409/412）＝别人刚写过。立刻重拉→合并→再写，这一次不算失败。 */
+          if (err && err.code === "conflict" && rounds < 3) { conflicted = true; return null; }
+          throw err;
+        }).then(function () {
+          if (conflicted) return round(merged);
+          return ad.get().then(function (back) {
+            if (back && sameProgress(merged, back)) return { snap: merged, changed: true, rounds: rounds, remote: back };
+            if (rounds < 3) return round(back ? mergeSnapshot(merged, back) : merged);
+            throw sErr("verify", "推送后回读校验不一致：远端可能被其他设备同时改写，请稍后重试");
+          });
         });
       });
     }
-    return round(cloneSnap(local), known);
+    return round(cloneSnap(local)).catch(function (err) {
+      /* [p2] 三轮都被抢先：说清「改动没丢，在本机」，别让人以为是配置坏了 */
+      if (err && err.code === "conflict") {
+        throw sErr("conflict", "远端连续 " + rounds + " 次被其他设备改写，这次没合上；改动留在本机，稍后会自动重试", err.status || 412);
+      }
+      throw err;
+    });
   }
 
   function gistFileOf(body) {
@@ -49508,6 +49526,7 @@
     }
     return {
       name: "GitHub Gist",
+      cond: false,   // [p2] Gist 的 PATCH 不接受 If-Match，只能靠「每轮重拉 + 回读校验」兜
       configured: function () { return !!(g.id && g.token); },
       get: function () {
         return httpReq(api, { method: "GET", headers: hdr() }).then(function (r) {
@@ -49545,6 +49564,7 @@
     }
     return {
       name: "WebDAV",
+      cond: true,   // [p2] PUT 带 If-Match / If-None-Match，服务端用 412 拦住抢先写
       configured: function () { return validSyncUrl(url); },
       get: function () {
         return httpReq(url, { method: "GET", headers: hdr() }).then(function (r) {
@@ -49584,6 +49604,7 @@
     }
     return {
       name: "自定义端点",
+      cond: true,   // [p2] 同上：协议里已约定支持 If-Match
       configured: function () { return validSyncUrl(url); },
       get: function () {
         return httpReq(url, { method: "GET", headers: hdr() }).then(function (r) {
@@ -49622,6 +49643,7 @@
     if (!ad || !ad.configured()) return null;
     return {
       name: ad.name,
+      cond: !!ad.cond,   // [p2] 这个通道的写请求带不带条件头（决定驱动层能不能复用刚拉到的那份）
       pull: function () { return ad.get(); },
       push: function (local, known) { return adapterDriver(ad, local, known); }
     };
@@ -50325,7 +50347,8 @@
     syncBodyEl.appendChild(auBox);
     syncBodyEl.appendChild(snote("改动后 3 秒自动推送（连续改动最长 6 秒内必推一次）；刷题过程中先攒着，退出刷题时统一推送。" +
       "定时同步负责把其他设备的改动拉回来（仅页面在前台时运行）。" +
-      "推送失败会在 3 秒 / 10 秒 / 30 秒 / 2 分钟 / 5 分钟后自动重试，改动先留在本机，不会丢。"));
+      "推送失败会在 3 秒 / 10 秒 / 30 秒 / 2 分钟 / 5 分钟后自动重试，改动先留在本机，不会丢。" +
+      "两台设备同时改时，写之前会再核对一次远端：被抢先就立刻合并重写（最多 3 次），不互相覆盖。"));
 
     var row = el("div", "srow");
     [["立即同步", "full"], ["仅拉取", "pull"], ["仅推送", "push"]].forEach(function (o) {
@@ -62503,6 +62526,7 @@
     nowMs: nowMs, observeSnapClock: observeSnapClock,
     qzReflectText: qzReflectText, qzTexPlain: qzTexPlain, downloadText: downloadText,
     copyText: copyText, buildAdapter: buildAdapter, syncNow: syncNow,
+    adapterDriver: adapterDriver,   // [p2] 条件写/冲突重试要能灌假通道直接驱动，不靠真实网络
     engStopAudio: engStopAudio,
     fullBackupObject: fullBackupObject, validSnap: validSnap, mergeSnapshot: mergeSnapshot,
     navGlobalBuild: navGlobalBuild, navOpenRow: navOpenRow, navSetGlobal: navSetGlobal,
