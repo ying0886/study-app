@@ -1,7 +1,7 @@
 window.__studyBoot = function () {
 (function () {
 "use strict";
-var APP_VERSION = "4.70.0";
+var APP_VERSION = "4.71.0";
 var DATA_VERSION = "2026-11-25";
 var APP_NAME = "学习软件";
 var LEVEL_ORDER = ["A", "B", "C"];
@@ -1327,8 +1327,8 @@ noteAutosizeAll(body);
 function kpBarText(st) {
 if (!st || !st.total) return "";
 if (!st.done) return "还没练过 · 共 " + st.total + " 道";
-return "已做 " + st.done + "/" + st.total +
-(st.wrong ? " · 待改正 " + st.wrong + " 道" : " · 全对");
+var bad = st.wrong + (st.cons || 0);
+return "已做 " + st.done + "/" + st.total + (bad ? " · 没改对 " + bad + " 道" : " · 全改对");
 }
 function kpPaintBar(box, kid) {
 if (!box) return;
@@ -4022,6 +4022,11 @@ var everHint = byId("everHint");
 var everCloseBtn = byId("everClose");
 var EVER_LIMIT = 6;
 var EVER_OPEN = {};
+var EVER_FILTER = { st: "all", why: "all" };
+var EVER_STS = [
+{ k: "all", label: "全部" }, { k: "open", label: "未改正" },
+{ k: "cons", label: "巩固中" }, { k: "fixed", label: "已改正" }
+];
 function qzEverRec(rec) {
 if (!rec) return false;
 if (qzNum(rec.w) > 0) return true;
@@ -4041,17 +4046,26 @@ if (!qzEverRec(rec)) continue;
 var it = qzItem(sid, kid, i);
 var ex = kp.examples && kp.examples[parseInt(i, 10)];
 if (!it || !ex) continue;
+var st = qzCleared(rec) ? 2 : (rec.r === 1 ? 1 : 0);
+var whys = [], wi;
+for (wi = 0; wi < WHY_CODES.length; wi++) {
+if (qzWhyOn(rec, WHY_CODES[wi].k)) whys.push(WHY_CODES[wi].k);
+}
 out.push({
 sid: sid, kid: kid, i: parseInt(i, 10), key: m[i],
 it: it, ex: ex, kp: kp,
 n: qzNum(rec.w),
 open: rec.r === 1 ? 0 : 1,
+state: st,
+cons: st === 1 ? 1 : 0,
+fix: qzFixOf(rec),
+whys: whys,
 ts: qzNum(rec.t)
 });
 }
 }
 out.sort(function (a, b) {
-if (b.open !== a.open) return b.open - a.open;
+if (a.state !== b.state) return a.state - b.state;
 if (b.n !== a.n) return b.n - a.n;
 return b.ts - a.ts;
 });
@@ -4096,19 +4110,32 @@ renderAll();
 }
 function qzEverItem(g) {
 var box = el("div", "favitem");
+var ttag, tcls;
+if (g.state === 0) { ttag = "未改正"; tcls = ""; }
+else if (g.state === 1) { ttag = "巩固中 " + g.fix + "/" + QZ_FIX_STREAK; tcls = " cons"; }
+else { ttag = "已改正"; tcls = " fixed"; }
 var head = el("div", "favkp");
 head.appendChild(txt("span", "fid", g.kid));
 head.appendChild(txt("span", "", (g.ex.type || "") + " · 第 " + (g.i + 1) + " 题"));
-head.appendChild(txt("span", "evtag" + (g.open ? "" : " fixed"), g.open ? "未改正" : "已改正"));
+head.appendChild(txt("span", "evtag" + tcls, ttag));
 head.appendChild(txt("span", "fname", g.kp.name || ""));
 box.appendChild(head);
 var q = el("p", "favq");
 q.innerHTML = codeAwareHtml(g.it.q || g.ex.q || "");
 box.appendChild(q);
 var meta = el("p", "evmeta");
-var em = txt("b", g.open ? "" : "ok", "错 " + g.n + " 次");
+var em = txt("b", g.state === 2 ? "ok" : "", "错 " + g.n + " 次");
 meta.appendChild(em);
-meta.appendChild(txt("span", "", " · 最近 " + qzWhen(g.ts) + (g.open ? "" : " · 已改对")));
+meta.appendChild(txt("span", "", " · 最近 " + qzWhen(g.ts) +
+(g.state === 2 ? " · 已改对" : (g.state === 1 ? " · 还差 " + (QZ_FIX_STREAK - g.fix) + " 次连对" : ""))));
+if (g.whys && g.whys.length) {
+var wl = [], wj, wc;
+for (wj = 0; wj < g.whys.length; wj++) {
+wc = qzWhyCode(g.whys[wj]);
+if (wc) wl.push(wc.label);
+}
+if (wl.length) meta.appendChild(txt("span", "", " · 错因：" + wl.join(" / ")));
+}
 box.appendChild(meta);
 var acts = el("div", "evacts");
 var go = txt("button", "evgo", "练这道");
@@ -4144,20 +4171,53 @@ function everGoto(g) {
 closeEver(true);
 switchSubjectThen(g.sid, function () { gotoCard(g.kid, g.i); });
 }
+function qzEverPass(g, st, why) {
+if (st === "open" && g.state !== 0) return false;
+if (st === "cons" && g.state !== 1) return false;
+if (st === "fixed" && g.state !== 2) return false;
+if (why !== "all" && g.whys.indexOf(why) < 0) return false;
+return true;
+}
+function qzEverStLabel(k) {
+for (var i = 0; i < EVER_STS.length; i++) if (EVER_STS[i].k === k) return EVER_STS[i].label;
+return "";
+}
 function renderEverDrawer() {
 everBody.innerHTML = "";
-var subs = DATA.subjects || [], blocks = [], total = 0, openSum = 0, i;
+var subs = DATA.subjects || [], blocks = [], total = 0, i, j;
+var stf = EVER_FILTER.st, whyf = EVER_FILTER.why;
+var filtered = (stf !== "all" || whyf !== "all");
+var allItems = [], bySid = {}, list0;
 for (i = 0; i < subs.length; i++) {
-var list = qzEverList(subs[i].id);
-if (!list.length) continue;
-var opens = 0, j;
-for (j = 0; j < list.length; j++) if (list[j].open) opens++;
-total += list.length;
-openSum += opens;
-blocks.push({ sub: subs[i], list: list, opens: opens });
+list0 = qzEverList(subs[i].id);
+if (!list0.length) continue;
+bySid[subs[i].id] = list0;
+for (j = 0; j < list0.length; j++) allItems.push(list0[j]);
+}
+total = allItems.length;
+var stCnt = { all: 0, open: 0, cons: 0, fixed: 0 }, whyCnt = { all: 0 }, whyHas = {};
+var totOpen = 0, totCons = 0, totFixed = 0, shown = 0, wi, g0;
+for (i = 0; i < WHY_CODES.length; i++) whyCnt[WHY_CODES[i].k] = 0;
+for (i = 0; i < allItems.length; i++) {
+g0 = allItems[i];
+if (g0.state === 0) totOpen++; else if (g0.state === 1) totCons++; else totFixed++;
+if (whyf === "all" || g0.whys.indexOf(whyf) >= 0) {
+stCnt.all++;
+if (g0.state === 0) stCnt.open++;
+else if (g0.state === 1) stCnt.cons++;
+else stCnt.fixed++;
+}
+if (qzEverPass(g0, stf, "all")) {
+whyCnt.all++;
+for (wi = 0; wi < g0.whys.length; wi++) whyCnt[g0.whys[wi]]++;
+}
+if (g0.whys.length) whyHas.all = 1;
+for (wi = 0; wi < g0.whys.length; wi++) whyHas[g0.whys[wi]] = 1;
+if (qzEverPass(g0, stf, whyf)) shown++;
 }
 everHint.textContent = total
-? "全部科目 · 共 " + total + " 道 · 未改正 " + openSum + " 道"
+? "全部科目 · 共 " + total + " 道 · 未改正 " + totOpen + " 道 · 巩固中 " + totCons + " 道 · 已改正 " + totFixed + " 道" +
+(filtered ? " · 当前筛出 " + shown + " 道" : "")
 : "暂无";
 if (!total) {
 everBody.appendChild(txt("p", "favempty",
@@ -4165,18 +4225,96 @@ everBody.appendChild(txt("p", "favempty",
 "换个科目看看，或者先去刷一组题。"));
 return;
 }
+var fbox = el("div", "evfbox");
+var rowSt = el("div", "evf");
+rowSt.appendChild(txt("span", "evflab", "状态"));
+for (i = 0; i < EVER_STS.length; i++) {
+(function (opt) {
+var n = stCnt[opt.k], b = txt("button", "evfchip", opt.label + " " + n);
+b.type = "button";
+b.setAttribute("data-evst", opt.k);
+b.setAttribute("aria-pressed", stf === opt.k ? "true" : "false");
+if (!n && stf !== opt.k) { b.disabled = true; b.title = "当前没有「" + opt.label + "」的题"; }
+else b.title = "只看「" + opt.label + "」的曾错题（" + n + " 道）；再点一次回到全部";
+b.addEventListener("click", function () {
+EVER_FILTER.st = (opt.k !== "all" && EVER_FILTER.st === opt.k) ? "all" : opt.k;
+renderEverDrawer();
+});
+rowSt.appendChild(b);
+})(EVER_STS[i]);
+}
+fbox.appendChild(rowSt);
+if (whyHas.all) {
+var rowWhy = el("div", "evf");
+rowWhy.appendChild(txt("span", "evflab", "错因"));
+(function () {
+var b = txt("button", "evfchip", "全部 " + whyCnt.all);
+b.type = "button";
+b.setAttribute("data-evwhy", "all");
+b.setAttribute("aria-pressed", whyf === "all" ? "true" : "false");
+b.title = "不按错因筛（" + whyCnt.all + " 道）";
+b.addEventListener("click", function () { EVER_FILTER.why = "all"; renderEverDrawer(); });
+rowWhy.appendChild(b);
+})();
+for (i = 0; i < WHY_CODES.length; i++) {
+(function (cd) {
+if (!whyHas[cd.k] && whyf !== cd.k) return;
+var n = whyCnt[cd.k] || 0, b = txt("button", "evfchip", cd.label + " " + n);
+b.type = "button";
+b.setAttribute("data-evwhy", cd.k);
+b.setAttribute("aria-pressed", whyf === cd.k ? "true" : "false");
+if (!n && whyf !== cd.k) { b.disabled = true; b.title = "当前筛选下没有标「" + cd.label + "」的题"; }
+else b.title = "只看标了「" + cd.label + "」的题（" + n + " 道）；再点一次取消";
+b.addEventListener("click", function () {
+EVER_FILTER.why = (EVER_FILTER.why === cd.k) ? "all" : cd.k;
+renderEverDrawer();
+});
+rowWhy.appendChild(b);
+})(WHY_CODES[i]);
+}
+fbox.appendChild(rowWhy);
+}
+everBody.appendChild(fbox);
 everBody.appendChild(txt("p", "qwhint",
-"这里汇总全部科目里「答错过至少一次」的题，已改正的也在——按「未改正 → 错得多 → 最近错过」排序。" +
-"「练这道」直接重练，「看卡片」跳到对应知识点（会自动切科目）。"));
+"这里汇总全部科目里「答错过至少一次」的题，已改正的也在——按「未改正 → 巩固中 → 已改正」再按错得多、最近错过的排。" +
+"同一道题要连续答对 " + QZ_FIX_STREAK + " 次才算改对（中间错一次清零）。上方可按状态和错因筛，筛完「练这些」只练筛出来的。"));
+var jj, flist, opens, conss;
+for (i = 0; i < subs.length; i++) {
+list0 = bySid[subs[i].id];
+if (!list0) continue;
+flist = [];
+for (jj = 0; jj < list0.length; jj++) if (qzEverPass(list0[jj], stf, whyf)) flist.push(list0[jj]);
+if (!flist.length) continue;
+opens = 0; conss = 0;
+for (jj = 0; jj < flist.length; jj++) {
+if (flist[jj].state === 0) opens++; else if (flist[jj].state === 1) conss++;
+}
+blocks.push({ sub: subs[i], list: flist, fullN: list0.length, opens: opens, cons: conss });
+}
+if (filtered && !blocks.length) {
+everBody.appendChild(txt("p", "favempty",
+"当前筛选下没有题（状态：" + qzEverStLabel(stf) +
+(whyf !== "all" ? " · 错因：" + (qzWhyCode(whyf) ? qzWhyCode(whyf).label : whyf) : "") +
+"）。换个筛选，或者清空筛选看全部 " + total + " 道。"));
+var clr = txt("button", "evfclear", "清空筛选");
+clr.type = "button";
+clr.addEventListener("click", function () {
+EVER_FILTER.st = "all"; EVER_FILTER.why = "all"; renderEverDrawer();
+});
+everBody.appendChild(clr);
+return;
+}
 for (i = 0; i < blocks.length; i++) appendEverBlock(blocks[i]);
 renderMath(everBody);
 }
 function appendEverBlock(blk) {
 var head = el("div", "evsub");
 head.appendChild(txt("span", "evsname", blk.sub.name || blk.sub.id));
-head.appendChild(txt("span", "evsn", blk.list.length + " 道"));
+head.appendChild(txt("span", "evsn", blk.list.length + (blk.fullN > blk.list.length ? " / " + blk.fullN : "") + " 道"));
 head.appendChild(txt("span", "evsfix",
-blk.opens ? "未改正 " + blk.opens : "全部已改正"));
+(blk.opens || blk.cons)
+? (blk.opens ? "未改正 " + blk.opens : "") + (blk.opens && blk.cons ? " · " : "") + (blk.cons ? "巩固中 " + blk.cons : "")
+: "全部已改对"));
 var all = txt("button", "evsgo", "练这些");
 all.type = "button";
 all.title = "把这 " + blk.list.length + " 道题重练一遍（切到该科目）";
@@ -4213,6 +4351,8 @@ return;
 }
 closeOverview();
 closeFav(true);
+EVER_FILTER.st = "all";
+EVER_FILTER.why = "all";
 renderEverDrawer();
 everScrim.hidden = false;
 everDrawer.hidden = false;
@@ -4497,6 +4637,13 @@ var ss = side === 0 ? sa : (side === 1 ? sb : Math.max(sa, sb));
 var dd = side === 0 ? da : (side === 1 ? db : Math.max(da, db));
 if (ss > 0) e.s = memClampS(ss);
 if (dd > 0) e.d = dd;
+var ca = a ? qzFixOf(a) : 0, cb = b ? qzFixOf(b) : 0;
+var ha = qzHasC(a), hb = qzHasC(b), cc;
+if (side === 0) cc = ca;
+else if (side === 1) cc = cb;
+else if (ha && hb) cc = Math.max(ca, cb);
+else cc = ha ? ca : (hb ? cb : Math.max(ca, cb));
+if (w > 0 || (we.wa && we.wt)) e.c = cc;
 if (gz) e.gz = gz;
 if (gu) e.gu = gu;
 if (hz) e.hz = hz;
@@ -4574,6 +4721,7 @@ if (qzNum(ea.hu) !== qzNum(eb.hu)) return false;
 if (!sameWhy(ea.wh, eb.wh)) return false;
 if (Math.abs(Number(ea.s || 0) - Number(eb.s || 0)) > 0.0005) return false;
 if (Math.abs(Number(ea.d || 0) - Number(eb.d || 0)) > 0.0005) return false;
+if (qzFixOf(ea) !== qzFixOf(eb)) return false;
 }
 }
 return true;
@@ -7376,7 +7524,7 @@ if (kpGoName) kpGoName.textContent = kp ? kp.name : "";
 var nWrong = qzKpPoolMode(SID, kid, "wrong").length;
 var nEver = qzKpPoolMode(SID, kid, "ever").length;
 kpGoPaintBtn(kpGoWrong, kpGoWrongN, nWrong,
-"还没改对的错题（最近一次作答仍是错的）", "没有还没改对的错题");
+"还没改对的错题（未改正 + 巩固中；同一题连对 3 次才算改对）", "没有还没改对的错题");
 kpGoPaintBtn(kpGoEver, kpGoEverN, nEver,
 "答错过的题（已经改对的也在内）", "还没有答错过的题");
 kpGoWrap.hidden = false;
@@ -8174,6 +8322,35 @@ if (d < 1) return Math.max(1, Math.round(d * 24)) + " 小时后";
 if (d < 30) return Math.round(d) + " 天后";
 return Math.round(d / 30) + " 个月后";
 }
+var QZ_FIX_STREAK = 3;
+function qzHasC(rec) {
+return !!(rec && rec.c !== undefined && rec.c !== null && rec.c !== "");
+}
+function qzFixOf(rec) {
+if (!rec || rec.r !== 1) return 0;
+if (!qzHasC(rec)) return QZ_FIX_STREAK;
+var v = Number(rec.c);
+if (!isFinite(v)) return QZ_FIX_STREAK;
+v = Math.floor(v);
+if (v < 1) v = 1;
+return v > QZ_FIX_STREAK ? QZ_FIX_STREAK : v;
+}
+function qzCleared(rec) {
+if (!rec || rec.r !== 1) return false;
+if (!qzEverRec(rec)) return true;
+return qzFixOf(rec) >= QZ_FIX_STREAK;
+}
+function qzOpenRec(rec) {
+return !!rec && !qzCleared(rec) && (qzEverRec(rec) || rec.r !== 1);
+}
+function qzConsRec(rec) {
+return qzOpenRec(rec) && rec.r === 1 && qzEverRec(rec);
+}
+function qzFixRank(rec) {
+if (!rec) return 0;
+if (rec.r !== 1) return 1;
+return qzOpenRec(rec) ? 2 : 3;
+}
 function qzSaveRec(sid, key, right, wrong, fast) {
 var q = qzData();
 if (!q[sid]) q[sid] = {};
@@ -8206,6 +8383,9 @@ rec.wa = String(wrong.wa == null ? "" : wrong.wa).slice(0, QZ_WA_MAX);
 rec.wt = t;
 rec.wm = wrong.wm || "opt";
 }
+var prevC = qzFixOf(old);
+rec.c = right ? (prevC >= QZ_FIX_STREAK ? QZ_FIX_STREAK : prevC + 1) : 0;
+if (!(qzNum(rec.w) > 0 || (typeof rec.wa === "string" && !!normT(rec.wt)))) delete rec.c;
 q[sid][key] = rec;
 commitSnap(t);
 if (QZ.on) {
@@ -8539,16 +8719,17 @@ function qzKpStat(sid, kid) {
 var m = qzIdx()[sid];
 m = m && m[kid];
 if (!m) return null;
-var total = 0, done = 0, right = 0;
-for (var i in m) {
+var total = 0, done = 0, right = 0, cons = 0, i, r;
+for (i in m) {
 if (!has0(m, i)) continue;
 total++;
-var r = qzRecOf(sid, m[i]);
+r = qzRecOf(sid, m[i]);
 if (!r) continue;
 done++;
 if (r.r === 1) right++;
+if (qzConsRec(r)) cons++;
 }
-return { total: total, done: done, right: right, wrong: done - right,
+return { total: total, done: done, right: right, cons: cons, wrong: done - right,
 rate: done ? Math.round(right / done * 100) : 0 };
 }
 function qzWrongCount(sid, kid) {
@@ -8571,12 +8752,12 @@ return "共 " + total + " 道" + (wn ? " · 错过 " + wn + " 道" : "") +
 (gn ? " · 蒙对 " + gn + " 道" : "") + (hn ? " · 慢 " + hn + " 道" : "");
 }
 var QZ_TIERS = [
-{ key: "danger",  label: "危险",   rank: 0, tone: "bad",  hint: "错题多或有未改正的错题" },
-{ key: "weak",    label: "薄弱",   rank: 1, tone: "warn", hint: "还有个别错题没改正" },
-{ key: "review",  label: "待复核", rank: 2, tone: "mid",  hint: "全部答对，但含蒙对的题" },
-{ key: "partial", label: "待巩固", rank: 3, tone: "mid",  hint: "刷过的都对，但还没刷完" },
+{ key: "danger",  label: "危险",   rank: 0, tone: "bad",  hint: "错题多或还有错题没改对" },
+{ key: "weak",    label: "薄弱",   rank: 1, tone: "warn", hint: "还有个别错题没改对" },
+{ key: "review",  label: "待复核", rank: 2, tone: "mid",  hint: "全部改对，但含蒙对的题" },
+{ key: "partial", label: "待巩固", rank: 3, tone: "mid",  hint: "刷过的都改对了，但还没刷完" },
 { key: "none",    label: "未开始", rank: 4, tone: "none", hint: "还没有作答记录" },
-{ key: "master",  label: "已掌握", rank: 5, tone: "good", hint: "全部答对且无蒙对" }
+{ key: "master",  label: "已掌握", rank: 5, tone: "good", hint: "全部改对且无蒙对" }
 ];
 function qzTierOf(key) {
 for (var i = 0; i < QZ_TIERS.length; i++) if (QZ_TIERS[i].key === key) return QZ_TIERS[i];
@@ -8586,14 +8767,15 @@ function qzMasteryOf(sid, kid) {
 var idx = qzIdx()[sid], m = idx && idx[kid];
 var sub = qzSubject(sid), kp = sub ? qzKpOf(sub, kid) : null;
 if (!m || !kp) return null;
-var total = 0, done = 0, right = 0, tries = 0, errs = 0, guess = 0, ever = 0, last = 0, i, r;
+var total = 0, done = 0, right = 0, cons = 0, tries = 0, errs = 0, guess = 0, ever = 0, last = 0, i, r;
 for (i in m) {
 if (!has0(m, i)) continue;
 total++;
 r = qzRecOf(sid, m[i]);
 if (!r) continue;
 done++;
-if (r.r === 1) right++;
+if (qzCleared(r)) right++;
+else if (qzConsRec(r)) cons++;
 tries += qzNum(r.n);
 errs += qzNum(r.w);
 if (typeof r.wa === "string" && normT(r.wt)) ever++;
@@ -8616,7 +8798,7 @@ score = Math.round(Math.max(0, Math.min(100, score)));
 var tier = qzTierOf(key);
 return {
 kid: kid, name: kp.name || kid, section: kp.section || "", lv: kp.level || "",
-total: total, done: done, right: right, open: open, tries: tries, errs: errs,
+total: total, done: done, right: right, open: open, cons: cons, tries: tries, errs: errs,
 guess: guess, ever: ever, last: last, rate: rate, score: score,
 tier: tier
 };
@@ -8675,32 +8857,33 @@ if (k === "none") {
 return "题库共 " + mt.total + " 道，一道都没做过，所以是「未开始」。";
 }
 if (k === "master") {
-return "题库 " + mt.total + " 道全部做过，没有未改正的错题，也没有标过「蒙对」——三条都满足才算「已掌握」。";
+return "题库 " + mt.total + " 道全部做过，没有没改对的错题（错题要连续答对 3 次才算改对），也没有标过「蒙对」——三条都满足才算「已掌握」。";
 }
 if (k === "review") {
-return "题库 " + mt.total + " 道全部做过、错题也都改正了，但其中 " + mt.guess +
+return "题库 " + mt.total + " 道全部做过、错题也都改对了，但其中 " + mt.guess +
 " 道标了「蒙对」：算对，但没真懂，所以只到「待复核」，不到「已掌握」。";
 }
 if (k === "partial") {
-return "做过的 " + mt.done + " 道全对，但还有 " + (mt.total - mt.done) +
+return "做过的 " + mt.done + " 道都已改对，但还有 " + (mt.total - mt.done) +
 " 道没做；只要还有没做的，最多只能算「待巩固」。";
 }
 if (k === "weak") {
-return "还有 " + mt.open + " 道没改正，没超过题库的三分之一（" + cap + " 道），且正确率 " +
+return "还有 " + mt.open + " 道没改对" + (mt.cons ? "（其中巩固中 " + mt.cons + " 道）" : "") +
+"，没超过题库的三分之一（" + cap + " 道），且改对率 " +
 mt.rate + "%（≥ 50%），所以是「薄弱」而不是「危险」。";
 }
 var byOpen = mt.open > cap, byRate = mt.rate < 50;
 return "判到「危险」是因为" +
-(byOpen ? "没改正的错题 " + mt.open + " 道，超过题库三分之一（" + cap + " 道）" : "") +
+(byOpen ? "没改对的错题 " + mt.open + " 道，超过题库三分之一（" + cap + " 道）" : "") +
 (byOpen && byRate ? "，而且" : "") +
-(byRate ? "正确率只有 " + mt.rate + "%，低于 50%" : "") + "。";
+(byRate ? "改对率只有 " + mt.rate + "%，低于 50%" : "") + "。";
 }
 function qzEvScoreText(mt) {
 var healed = Math.max(0, mt.errs - mt.open);
 var base = 100 * (mt.total ? mt.right / mt.total : 0);
 var raw = base - 10 * mt.open - 3 * healed - 8 * mt.guess;
 var s = "打底 100 × " + mt.right + "/" + mt.total + " = " + Math.round(base) + " 分" +
-"；未改正错题 " + mt.open + " × 10 = " + (10 * mt.open) +
+"；没改对错题 " + mt.open + " × 10 = " + (10 * mt.open) +
 "；已改对的错次 " + healed + " × 3 = " + (3 * healed) +
 "；蒙对 " + mt.guess + " × 8 = " + (8 * mt.guess) +
 "  →  " + Math.round(raw) + " 分";
@@ -8708,11 +8891,12 @@ if (raw < 0 || raw > 100) s += "（超出 0–100，截断后记 " + mt.score + 
 return s;
 }
 function qzEvRank(r) {
-if (!r.done) return 4;
+if (!r.done) return 5;
 if (!r.right) return 0;
-if (r.guess) return 1;
-if (r.hes) return 2;
-return 3;
+if (r.cons) return 1;
+if (r.guess) return 2;
+if (r.hes) return 3;
+return 4;
 }
 function qzEvRows(sid, kid) {
 var idx = (qzIdx()[sid] || {})[kid], out = [], i, rec, key, c, whys;
@@ -8728,6 +8912,7 @@ if (qzWhyOn(rec, WHY_CODES[c].k)) whys.push(WHY_CODES[c].label);
 out.push({
 i: Number(i), key: key, rec: rec, it: qzItem(sid, kid, Number(i)),
 done: !!rec, right: !!(rec && rec.r === 1),
+cons: qzConsRec(rec), fix: rec ? qzFixOf(rec) : 0,
 guess: qzGuessOn(rec), hes: qzHesOn(rec),
 ever: !!rec && qzEverRec(rec),
 tries: rec ? qzNum(rec.n) : 0, wrongs: rec ? qzNum(rec.w) : 0,
@@ -8750,8 +8935,8 @@ var main = el("div", "evqmain");
 main.appendChild(txt("span", "evqtext" + (r.done ? "" : " mute"),
 r.it ? qzClip(qzTexPlain(r.it.q), 46) : "（题库里已经没有这道题）"));
 var meta = el("div", "evqmeta");
-meta.appendChild(txt("span", "evtag " + (r.done ? (r.right ? "ok" : "warn") : ""),
-r.done ? (r.right ? "对" : "错") : "未做"));
+meta.appendChild(txt("span", "evtag " + (r.done ? (r.cons ? "cons" : (r.right ? "ok" : "warn")) : ""),
+r.done ? (r.cons ? "巩固中 " + r.fix + "/" + QZ_FIX_STREAK : (r.right ? "对" : "错")) : "未做"));
 if (r.done) {
 meta.appendChild(txt("span", "", "作答 " + r.tries + " 次"));
 if (r.wrongs) meta.appendChild(txt("span", "", "错 " + r.wrongs + " 次"));
@@ -8810,7 +8995,7 @@ var list = qzEvRows(sid, kid);
 var s3 = el("div", "evsec");
 s3.appendChild(txt("h3", "", "逐题证据（" + list.length + " 道）"));
 s3.appendChild(txt("p", "evsechint",
-"按信息量排序：没改正的错题在前，其次蒙对、迟疑、答对，没做的排最后；同一档按时间倒序。数字是题号。"));
+"按信息量排序：没改对的错题在前（未改正 → 巩固中），其次蒙对、迟疑、答对，没做的排最后；同一档按时间倒序。数字是题号。"));
 var box = el("div", "evlist");
 for (var j = 0; j < list.length; j++) box.appendChild(qzEvRow(list[j]));
 s3.appendChild(box);
@@ -8872,7 +9057,7 @@ for (var kid in idx) {
 if (!has0(idx, kid)) continue;
 var m = idx[kid], kp = qzKpOf(sub, kid);
 if (!kp) continue;
-var total = 0, tries = 0, errs = 0, open = 0, fixed = 0, last = 0, i, r;
+var total = 0, tries = 0, errs = 0, open = 0, cons = 0, fixed = 0, last = 0, i, r;
 for (i in m) {
 if (!has0(m, i)) continue;
 total++;
@@ -8880,13 +9065,14 @@ r = qzRecOf(sid, m[i]);
 if (!r) continue;
 tries += qzNum(r.n);
 errs += qzNum(r.w);
-if (r.r === 0) open++; else fixed++;
+if (qzCleared(r)) fixed++;
+else { open++; if (qzConsRec(r)) cons++; }
 if (normT(r.t) > last) last = normT(r.t);
 }
 if (!errs) continue;
 out.push({
 kid: kid, name: kp.name || kid, section: kp.section || "", level: kp.level || "",
-total: total, tries: tries, errs: errs, open: open, fixed: fixed, last: last,
+total: total, tries: tries, errs: errs, open: open, cons: cons, fixed: fixed, last: last,
 rate: tries ? Math.min(100, Math.round(errs / tries * 100)) : 100
 });
 }
@@ -8904,14 +9090,14 @@ var b = el("button", "qwrow");
 b.type = "button";
 b.setAttribute("data-kid", w.kid);
 b.title = w.name + "：累计作答 " + w.tries + " 次，错 " + w.errs + " 次（错误率 " + w.rate +
-"%）；共 " + w.total + " 题，" + (w.open ? w.open + " 题尚未改正" : "错题已全部改正") +
+"%）；共 " + w.total + " 题，" + (w.open ? w.open + " 题没改对" + (w.cons ? "（其中巩固中 " + w.cons + " 题）" : "") : "错题已全部改对") +
 "。点击只练这一组题目";
 b.appendChild(txt("span", "qwrank", String(rank + 1)));
 var main = el("span", "qwmain");
 main.appendChild(txt("span", "qwname", w.name));
 main.appendChild(txt("span", "qwmeta",
 (w.section ? w.section + " · " : "") + "共 " + w.total + " 题 · " +
-(w.open ? w.open + " 题尚未改正" : "已改正")));
+(w.open ? w.open + " 题没改对" + (w.cons ? "（巩固中 " + w.cons + "）" : "") : "已改对")));
 b.appendChild(main);
 var st = el("span", "qwstat");
 st.appendChild(txt("span", "qwerr" + (w.open ? "" : " fixed"), "错 " + w.errs + " 次"));
@@ -9048,7 +9234,7 @@ box.appendChild(txt("p", "qwhint",
 return;
 }
 box.appendChild(txt("p", "qwhint",
-"按「尚未改正的错题数 → 累计错次 → 错误率」排序；错误率＝累计错次 ÷ 累计作答次数。点一行只练这个知识点的题，右侧「卡片」跳到对应知识点。"));
+"按「没改对的错题数（未改正 + 巩固中）→ 累计错次 → 错误率」排序；错误率＝累计错次 ÷ 累计作答次数。点一行只练这个知识点的题，右侧「卡片」跳到对应知识点。"));
 var ul = el("ul", "qwlist");
 var show = QZ_WEAK_ALL ? list.length : Math.min(list.length, 6);
 for (i = 0; i < show; i++) ul.appendChild(qzWeakItem(list[i], i));
@@ -9138,9 +9324,9 @@ b.type = "button";
 b.setAttribute("data-kid", it.kid);
 b.setAttribute("data-tier", it.tier.key);
 var meta = (it.section ? it.section + " · " : "") + "共 " + it.total + " 题 · 已刷 " + it.done + "/" + it.total;
-if (it.done) meta += " · 正确率 " + it.rate + "%";
-if (it.open) meta += " · 未改正 " + it.open + " 题";
-else if (it.ever) meta += " · 错题已全部改正";
+if (it.done) meta += " · 改对率 " + it.rate + "%";
+if (it.open) meta += " · 没改对 " + it.open + " 题" + (it.cons ? "（含巩固中 " + it.cons + "）" : "");
+else if (it.ever) meta += " · 错题已全部改对";
 if (it.guess) meta += " · 蒙对 " + it.guess + " 题";
 var km = (it.done && !it.open) ? qzKpMemOf(QZ.sid, it.kid) : null;
 if (km && km.n) {
@@ -9148,8 +9334,8 @@ if (km.due) meta += " · 该复习了（" + km.due + " 道到期）";
 else if (km.nextAt) meta += " · 下次复习 " + qzDueWhen(km.nextAt - nowMs());
 }
 b.title = "掌握度 " + it.score + "%（" + it.tier.label + "）：" + it.tier.hint +
-"。该知识点共 " + it.total + " 题，已刷 " + it.done + " 题，正确率 " + it.rate + "%" +
-(it.open ? "，还有 " + it.open + " 题没改正" : "") +
+"。该知识点共 " + it.total + " 题，已刷 " + it.done + " 题，改对率 " + it.rate + "%" +
+(it.open ? "，还有 " + it.open + " 题没改对" + (it.cons ? "（其中巩固中 " + it.cons + " 道）" : "") : "") +
 (it.ever ? "，累计答错 " + it.errs + " 次" : "") +
 (it.guess ? "，其中 " + it.guess + " 题标了蒙对" : "") + "。点击只练这一组";
 b.appendChild(txt("span", "qwrank", String((n || 0) + 1)));
@@ -9291,7 +9477,7 @@ box.appendChild(txt("p", "qwhint", "这个科目还没有可练习的题库。")
 return;
 }
 box.appendChild(txt("p", "qwhint",
-"按刷题记录自动判定：题目全部答对且无蒙对＝已掌握；有未改正的错题按数量分「薄弱」「危险」；全对但含蒙对单列「待复核」。按等级分组，组内掌握度低的排前面。"));
+"按刷题记录自动判定：全部改对且无蒙对＝已掌握；有没改对的错题按数量分「薄弱」「危险」；全改对但含蒙对单列「待复核」。错题要连续答对 3 次才算改对（中间错一次清零）。按等级分组，组内掌握度低的排前面。"));
 for (i = 0; i < groups.length; i++) {
 var g = groups[i], open = qzMasOpen(g.key, g.tier.rank, groups.length === 1);
 var wrap = el("div", "qmgrp");
@@ -9352,8 +9538,9 @@ node.className = "badge qz t-" + mt.tier.key;
 node.setAttribute("data-tier", mt.tier.key);
 node.textContent = qzStateText(mt);
 node.title = "掌握等级：" + mt.tier.label + "（掌握度 " + mt.score + "%）——" + mt.tier.hint +
-"。共 " + mt.total + " 道题，已刷 " + mt.done + " 道：对 " + mt.right + "、错 " + mt.open +
-(mt.done ? "；正确率 " + mt.rate + "%（按每道题最近一次作答计）" : "") +
+"。共 " + mt.total + " 道题，已刷 " + mt.done + " 道：已改对 " + mt.right + "、没改对 " + mt.open +
+(mt.cons ? "（其中巩固中 " + mt.cons + "）" : "") +
+(mt.done ? "；改对率 " + mt.rate + "%（错题要连续答对 " + QZ_FIX_STREAK + " 次才算改对）" : "") +
 (mt.ever ? "；累计答错 " + mt.errs + " 次" : "") +
 (mt.guess ? "；其中 " + mt.guess + " 道标了「蒙对」——算对但没真懂" : "") +
 "；点一下只刷这个知识点（想看这个等级的证据：刷题 → 掌握程度 → 该行的「依据」）";
@@ -9454,8 +9641,9 @@ return out;
 }
 function qzWrongText(r, it) {
 if (!r || !normT(r.wt)) return "";
-var fixed = r.r === 1;
-return qzWrongLabel(r, it) + qzWrongBody(r, it) + "　·　" + qzWhen(r.wt) + (fixed ? "（已改正）" : "");
+var tail = "";
+if (r.r === 1) tail = qzOpenRec(r) ? "（巩固中 " + qzFixOf(r) + "/" + QZ_FIX_STREAK + "）" : "（已改正）";
+return qzWrongLabel(r, it) + qzWrongBody(r, it) + "　·　" + qzWhen(r.wt) + tail;
 }
 function qzPaintEx(host, kid, i) {
 var tag = host.querySelector(".exdone");
@@ -9470,11 +9658,14 @@ if (gb) gb.hidden = true;
 return;
 }
 var ok = r.r === 1;
+var cons = qzConsRec(r), clr = qzCleared(r) && qzEverRec(r);
 tag.hidden = false;
 tag.className = "exdone " + (ok ? "ok" : "no");
 tag.textContent = ok ? "刷过 · 对" : "刷过 · 错";
 tag.title = "刷题记录：做过 " + (r.n || 1) + " 次，错 " + (r.w || 0) + " 次，最近一次" +
-(ok ? "答对" : "答错") + " · " + fmtTime(r.t);
+(ok ? "答对" : "答错") +
+(cons ? "，连续答对 " + qzFixOf(r) + "/" + QZ_FIX_STREAK + " 次（连对 " + QZ_FIX_STREAK + " 次才算出错题本）" :
+(clr ? "，已改对（连对 " + QZ_FIX_STREAK + " 次）" : "")) + " · " + fmtTime(r.t);
 if (gb) {
 var gon = qzGuessOn(r);
 gb.hidden = !(ok || gon);
@@ -9489,9 +9680,11 @@ if (!line) return;
 var wt = qzWrongText(r, qzItem(SID, kid, i));
 if (!wt) { line.hidden = true; return; }
 line.hidden = false;
-line.className = "exwrong" + (ok ? " fixed" : "");
+line.className = "exwrong" + (clr ? " fixed" : (cons ? " cons" : ""));
 line.textContent = wt;
-line.title = ok ? "这条错答已经被你改正，留作回顾" : "这道题最近一次答错的内容";
+line.title = clr ? "这条错答已经被你改正，留作回顾"
+: (cons ? "最近一次答对了，但还没连对 " + QZ_FIX_STREAK + " 次（" + qzFixOf(r) + "/" + QZ_FIX_STREAK +
+"），仍在错题本里" : "这道题最近一次答错的内容");
 }
 function qzRefreshKp(kid) {
 var card = byId("k-" + kid);
@@ -9536,7 +9729,7 @@ if (mode !== "wrong" && mode !== "ever") return all;
 for (var i = 0; i < all.length; i++) {
 var rec = qzRecOf(sid, all[i].key);
 if (!rec) continue;
-if (mode === "wrong") { if (rec.r === 1) continue; }
+if (mode === "wrong") { if (!qzOpenRec(rec)) continue; }
 else if (!qzEverRec(rec)) continue;
 out.push(all[i]);
 }
@@ -9549,7 +9742,7 @@ var only = qzKpPoolMode(SID, kid, m), oi;
 if (m === "wrong" || m === "ever") {
 only.sort(function (a, b) {
 var ra = qzRecOf(SID, a.key) || {}, rb = qzRecOf(SID, b.key) || {};
-var fa = ra.r === 1 ? 1 : 0, fb = rb.r === 1 ? 1 : 0;
+var fa = qzFixRank(ra), fb = qzFixRank(rb);
 if (fa !== fb) return fa - fb;
 var wa = qzWhyRank(ra), wb = qzWhyRank(rb);
 if (wa !== wb) return wb - wa;
@@ -9570,7 +9763,7 @@ var pool = qzPoolOf(sid), out = [], i, rec;
 if (!qzWhyCode(code)) return out;
 for (i = 0; i < pool.length; i++) {
 rec = qzRecOf(sid, pool[i].key);
-if (!rec || rec.r === 1) continue;
+if (!rec || !qzOpenRec(rec)) continue;
 if (!qzWhyOn(rec, code)) continue;
 out.push(pool[i]);
 }
@@ -9960,7 +10153,8 @@ var SPACED_CAP = 3.45, SPACED_DAY = 0.17;
 function qzUrgency(q) {
 var r = qzRecOf(QZ.sid, q.key);
 if (!r) return 1.2;
-if (r.r === 0) return 5;
+if (r.r !== 1) return 5;
+if (qzConsRec(r)) return 4.5;
 if (qzHesOn(r)) return 4;
 var days = (nowMs() - normT(r.t)) / 86400000;
 if (!(days > 0)) days = 0;
@@ -9977,7 +10171,7 @@ if (QZ.cfg.sec !== "全部" && q.kp.section !== QZ.cfg.sec) continue;
 if (QZ.cfg.type !== "全部" && q.ex.type !== QZ.cfg.type) continue;
 if (qzNum(QZ.cfg.ly) && qzLyOf(q.it) !== qzNum(QZ.cfg.ly)) continue;
 r = qzRecOf(QZ.sid, q.key);
-if (ord === "wrong" && !(r && r.r === 0)) continue;
+if (ord === "wrong" && !qzOpenRec(r)) continue;
 if (onlyNew && r) continue;
 if (ord === "guess" && !qzGuessOn(r)) continue;
 if (ord === "hesitate" && !qzHesOn(r)) continue;
@@ -11555,7 +11749,7 @@ ring.appendChild(txt("span", "", rate + "%"));
 qhead2.appendChild(ring);
 var nums = el("div", "qnums");
 nums.appendChild(qnumBox(rec.right + " / " + rec.answered, "答对", "ok"));
-nums.appendChild(qnumBox(rec.wrong.length, "未改正错题", rec.wrong.length ? "warn" : ""));
+nums.appendChild(qnumBox(rec.wrong.length, "本次答错", rec.wrong.length ? "warn" : ""));
 nums.appendChild(qnumBox(QZ.streakBest || 0, "本轮最长连对", ""));
 nums.appendChild(qnumBox(rec.total, "本组题量", ""));
 qhead2.appendChild(nums);
@@ -11566,7 +11760,7 @@ var mtb = el("div", "qmtbox");
 var say = "本次涉及 " + dlt.total + " 个考点";
 if (dlt.up) say += "，其中 <b>" + dlt.up + " 个</b>掌握度提升";
 if (dlt.down) say += (dlt.up ? "、" : "，") + dlt.down + " 个因新错题退了一档";
-if (!dlt.up && !dlt.down) say += "，本次没有跨档——把错题改正之后才会升级";
+if (!dlt.up && !dlt.down) say += "，本次没有跨档——把错题连对 3 次改对之后才会升级";
 var line = el("div", "");
 line.innerHTML = "掌握度变化：" + say;
 mtb.appendChild(line);
@@ -12181,10 +12375,10 @@ function todayWhy(mt, days, km) {
 var bits = [];
 if (mt.tier.key === "master") {
 bits.push(km && km.due ? "已掌握，" + km.due + " 道到期该复习" : "已掌握");
-} else if (mt.open) bits.push("未改正 " + mt.open + " 道");
-else if (mt.guess) bits.push("全对但 " + mt.guess + " 道是蒙的");
+} else if (mt.open) bits.push("没改对 " + mt.open + " 道" + (mt.cons ? "（巩固中 " + mt.cons + "）" : ""));
+else if (mt.guess) bits.push("全改对但 " + mt.guess + " 道是蒙的");
 else if (mt.errs) bits.push("曾错 " + mt.errs + " 次，已改对" + (mt.errs >= 2 ? "（易反复）" : ""));
-else bits.push("已全对，巩固一下");
+else bits.push("已全部改对，巩固一下");
 if (days >= 1) bits.push(Math.floor(days) + " 天没碰");
 else bits.push("今天动过");
 return bits.join(" · ");
@@ -12232,7 +12426,7 @@ out.rev = revC;
 var whyPool = {}, whyRec, wn;
 for (i = 0; i < poolAll.length; i++) {
 whyRec = qzRecOf(sid, poolAll[i].key);
-if (!whyRec || whyRec.r === 1 || !whyRec.wh) continue;
+if (!whyRec || !qzOpenRec(whyRec) || !whyRec.wh) continue;
 for (j = 0; j < WHY_CODES.length; j++) {
 if (!qzWhyOn(whyRec, WHY_CODES[j].k)) continue;
 if (!whyPool[WHY_CODES[j].k]) whyPool[WHY_CODES[j].k] = 0;
@@ -12482,7 +12676,7 @@ for (i = 0; i < picks.length; i++) {
 pool = qzPoolOfKp(SID, picks[i].kid).slice(0);
 pool.sort(function (x, y) {
 var rx = qzRecOf(SID, x.key), ry = qzRecOf(SID, y.key);
-var sx = !rx ? 0 : (rx.r === 1 ? 2 : 1), sy = !ry ? 0 : (ry.r === 1 ? 2 : 1);
+var sx = qzFixRank(rx), sy = qzFixRank(ry);
 if (sx !== sy) return sx - sy;
 return x.it.i - y.it.i;
 });
@@ -14927,7 +15121,7 @@ var wl = qzWeakList(sid), wi;
 for (wi = 0; wi < wl.length && wi < 4; wi++) {
 out.weak.push({
 sid: sid, sname: s.name, kid: wl[wi].kid, name: wl[wi].name,
-section: wl[wi].section, total: wl[wi].total, open: wl[wi].open,
+section: wl[wi].section, total: wl[wi].total, open: wl[wi].open, cons: wl[wi].cons,
 errs: wl[wi].errs, rate: wl[wi].rate, last: wl[wi].last
 });
 }
@@ -15029,7 +15223,7 @@ return box;
 }
 for (i = 0; i < st.weak.length; i++) box.appendChild(repWeakRow(st.weak[i], i));
 box.appendChild(txt("p", "repempty",
-"排序：未改正的题多的在前，其次累计错次、错误率、最近做过。点「依据」直接看这几道题的作答记录。"));
+"排序：没改对的题多的在前，其次累计错次、错误率、最近做过。点「依据」直接看这几道题的作答记录。"));
 return box;
 }
 function repWeakRow(w, n) {
@@ -15047,7 +15241,7 @@ b.addEventListener("click", function () { repGotoEv(w2); });
 top.appendChild(b);
 row.appendChild(top);
 var bits = [];
-if (w.open) bits.push("未改正 " + w.open + " 道");
+if (w.open) bits.push("没改对 " + w.open + " 道" + (w.cons ? "（巩固中 " + w.cons + " 道）" : ""));
 bits.push("错 " + w.errs + " 次");
 bits.push("错误率 " + w.rate + "%");
 bits.push(w.sname + (w.section ? " · " + w.section : ""));
@@ -15313,7 +15507,7 @@ L.push("> 近 26 周动过 " + hh.active + " 天，最长连续 " + hh.best + " 
 L.push("> 共 " + st.quiz.done + " 条作答记录" +
 (st.days ? "，跨度 " + st.days + " 天" : "") +
 (st.first ? "（" + repYmd(st.first) + " 起，最后一次 " + repYmd(st.last) + "）" : "") + "。");
-L.push("> 口径：正确率按每道题**最近一次**作答计；「未改正」＝最近一次仍答错；");
+L.push("> 口径：正确率按每道题**最近一次**作答计；错题要**连续答对 3 次**才算改对：未改正（最近一次仍错）→ 巩固中（连对 1–2 次）→ 已改正；");
 L.push("> 「蒙对 / 迟疑 / 丢分归因」都是我自己手动打标的，不是机器推断。");
 L.push("");
 L.push("## 一、我在学什么");
@@ -15340,7 +15534,8 @@ L.push("（目前没有错题记录。）");
 for (i = 0; i < st.weak.length; i++) {
 var w = st.weak[i];
 L.push((i + 1) + ". **" + w.name + "**（" + w.sname + (w.section ? " · " + w.section : "") + "）" +
-"：共 " + w.total + " 题，未改正 " + w.open + " 道，累计错 " + w.errs + " 次，错误率 " + w.rate + "%" +
+"：共 " + w.total + " 题，没改对 " + w.open + " 道" + (w.cons ? "（其中巩固中 " + w.cons + " 道）" : "") +
+"，累计错 " + w.errs + " 次，错误率 " + w.rate + "%" +
 (w.last ? "，最近一次 " + repYmd(w.last) : ""));
 }
 }
@@ -15616,7 +15811,10 @@ qzRenderStat();
 },
 everList: qzEverList, everCount: qzEverCount, everKids: qzEverKids, everTotal: qzEverTotal,
 everRec: qzEverRec, renderEver: renderEverDrawer, openEver: openEver, closeEver: closeEver,
-switchSubject: switchSubject
+switchSubject: switchSubject,
+fixOf: qzFixOf, cleared: qzCleared, openRec: qzOpenRec, consRec: qzConsRec, fixRank: qzFixRank,
+fixStreak: function () { return QZ_FIX_STREAK; },
+everPass: qzEverPass, everFilter: function () { return EVER_FILTER; }
 };
 try {
 migrateLegacy();
