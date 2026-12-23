@@ -1,7 +1,7 @@
 window.__studyBoot = function () {
 (function () {
 "use strict";
-var APP_VERSION = "4.71.0";
+var APP_VERSION = "4.72.0";
 var DATA_VERSION = "2026-11-25";
 var APP_NAME = "学习软件";
 var LEVEL_ORDER = ["A", "B", "C"];
@@ -5133,8 +5133,10 @@ var conflicted = false;
 return Promise.resolve(ad.put(merged)).catch(function (err) {
 if (err && err.code === "conflict" && rounds < 3) { conflicted = true; return null; }
 throw err;
-}).then(function () {
+}).then(function (pr) {
 if (conflicted) return round(merged);
+var after = (pr && pr.after) || null;
+if (after && sameProgress(merged, after)) return { snap: merged, changed: true, rounds: rounds, remote: after };
 return ad.get().then(function (back) {
 if (back && sameProgress(merged, back)) return { snap: merged, changed: true, rounds: rounds, remote: back };
 if (rounds < 3) return round(back ? mergeSnapshot(merged, back) : merged);
@@ -5186,14 +5188,16 @@ return parseRemoteSnap(gistFileOf(r.body));
 },
 put: function (snapObj) {
 var payload = { files: {} }, headers = hdr();
-payload.files[SYNC_FILE] = { content: JSON.stringify(snapObj, null, 2) };
+payload.files[SYNC_FILE] = { content: JSON.stringify(snapObj) };
 var body = JSON.stringify(payload);
 return httpReq(api, {
 method: "PATCH", headers: headers, body: body, timeout: syncWriteTimeout(body.length)
 }).then(function (r) {
 classify(r, "Gist ");
 etag = r.etag || etag;
-return r;
+var after = null;
+try { after = parseRemoteSnap(gistFileOf(r.body)); } catch (e) { after = null; }
+return { status: r.status, after: after };
 });
 }
 };
@@ -5219,7 +5223,7 @@ return parseRemoteSnap(r.text);
 });
 },
 put: function (snapObj) {
-var body = JSON.stringify(snapObj, null, 2), headers = hdr();
+var body = JSON.stringify(snapObj), headers = hdr();
 if (etag) headers["If-Match"] = etag;
 else if (!exists) headers["If-None-Match"] = "*";
 return httpReq(url, {
@@ -5253,7 +5257,7 @@ return parseRemoteSnap(r.text);
 });
 },
 put: function (snapObj) {
-var body = JSON.stringify(snapObj, null, 2), headers = hdr();
+var body = JSON.stringify(snapObj), headers = hdr();
 if (etag) headers["If-Match"] = etag;
 else if (!exists) headers["If-None-Match"] = "*";
 return httpReq(url, {
@@ -6471,6 +6475,7 @@ var chain;
 if (mode === "pull") chain = doPull(ad);
 else if (mode === "push") chain = doPush(ad);
 else chain = doPull(ad).then(function (r) {
+syncBootPullDone(!!r.changed);
 if (r.changed || r.needPush) return doPush(ad, r.remote);
 return r;
 });
@@ -6491,6 +6496,7 @@ syncDrainQueue();
 return true;
 }).catch(function (err) {
 SYNC_BUSY = false;
+syncBootEnd(false, false);
 var msg = (err && err.message) || "同步失败";
 var code = (err && err.code) || "error";
 var patch2 = {
@@ -7080,19 +7086,13 @@ if (SYNC_BOOT_KICKED) return;
 SYNC_BOOT_KICKED = true;
 syncAutoArm();
 if (!syncAdapter()) { refreshSyncDot(); syncBootEnd(true, true); return; }
-var meta = syncMeta();
-syncNow(meta.pending ? "push" : "full").then(function (ok) {
-syncBootEnd(ok === true, false);
-});
+syncNow("full");
 }
-if (window.requestAnimationFrame) {
-window.requestAnimationFrame(function () {
-window.requestAnimationFrame(function () { setTimeout(syncBootKick, 0); });
-});
-setTimeout(syncBootKick, 600);
-} else {
-setTimeout(syncBootKick, 0);
-}
+setTimeout(function () {
+if (SYNC_BOOT_KICKED) return;
+syncBootBegin();
+syncBootKick();
+}, 600);
 var NAV_MAX = 80;
 var NAV_FLASH_MS = 1500;
 var NAV_DEBOUNCE = null;
@@ -12317,42 +12317,79 @@ function paintGrowthTip() {
 var tip = document.querySelector("#growth .gwtip");
 if (tip && TODAY_TIP) tip.textContent = "下一步：照下面的「今日路线」走就行——" + TODAY_TIP + "。";
 }
-var SYNC_BOOT = { on: false, note: "", timer: null };
+var SYNC_BOOT = { on: false, shown: false, warn: false, okNote: false, note: "", timer: null, showTimer: null, noteTimer: null, done: true };
 var SYNC_BOOT_KICKED = false;
 var SYNC_BOOT_MAX_MS = 12000;
+var SYNC_BOOT_SHOW_MS = 2500;
+var SYNC_BOOT_NOTE_MS = 2400;
 function syncBootBegin() {
 if (!syncAdapter()) return;
-SYNC_BOOT.on = true;
-SYNC_BOOT.note = "";
 if (SYNC_BOOT.timer) clearTimeout(SYNC_BOOT.timer);
+if (SYNC_BOOT.showTimer) clearTimeout(SYNC_BOOT.showTimer);
+if (SYNC_BOOT.noteTimer) { clearTimeout(SYNC_BOOT.noteTimer); SYNC_BOOT.noteTimer = null; }
+SYNC_BOOT.on = true;
+SYNC_BOOT.shown = false;
+SYNC_BOOT.warn = false;
+SYNC_BOOT.okNote = false;
+SYNC_BOOT.done = false;
+SYNC_BOOT.note = "";
+SYNC_BOOT.showTimer = setTimeout(function () {
+SYNC_BOOT.showTimer = null;
+if (!SYNC_BOOT.on || SYNC_BOOT.done) return;
+SYNC_BOOT.shown = true;
+syncBootPaint();
+}, SYNC_BOOT_SHOW_MS);
 SYNC_BOOT.timer = setTimeout(function () {
 SYNC_BOOT.timer = null;
 syncBootEnd(true, true);
 }, SYNC_BOOT_MAX_MS);
 syncBootPaint();
 }
-function syncBootEnd(ok, quiet) {
-if (SYNC_BOOT.timer) { clearTimeout(SYNC_BOOT.timer); SYNC_BOOT.timer = null; }
-if (!SYNC_BOOT.on && !SYNC_BOOT.note) return;
-SYNC_BOOT.on = false;
-if (!ok && !quiet) {
-SYNC_BOOT.note = "云端暂时没连上，先按本机记录显示";
+function syncBootPullDone(changed) {
+if (!SYNC_BOOT.on || SYNC_BOOT.done) return;
+syncBootEnd(true, false, changed === true);
+}
+function syncBootNote(text, ms, warn, okNote) {
+SYNC_BOOT.note = text;
+SYNC_BOOT.warn = !!warn;
+SYNC_BOOT.okNote = !!okNote;
 syncBootPaint();
-setTimeout(function () {
+if (SYNC_BOOT.noteTimer) clearTimeout(SYNC_BOOT.noteTimer);
+SYNC_BOOT.noteTimer = setTimeout(function () {
+SYNC_BOOT.noteTimer = null;
 if (SYNC_BOOT.on) return;
 SYNC_BOOT.note = "";
+SYNC_BOOT.warn = false;
+SYNC_BOOT.okNote = false;
 syncBootPaint();
-}, 6000);
+}, ms);
+}
+function syncBootEnd(ok, quiet, changed) {
+if (SYNC_BOOT.timer) { clearTimeout(SYNC_BOOT.timer); SYNC_BOOT.timer = null; }
+if (SYNC_BOOT.showTimer) { clearTimeout(SYNC_BOOT.showTimer); SYNC_BOOT.showTimer = null; }
+if (SYNC_BOOT.done) return;
+SYNC_BOOT.done = true;
+SYNC_BOOT.on = false;
+SYNC_BOOT.shown = false;
+if (SYNC_BOOT.noteTimer) { clearTimeout(SYNC_BOOT.noteTimer); SYNC_BOOT.noteTimer = null; }
+if (!ok && !quiet) {
+syncBootNote("云端暂时没连上，先按本机记录显示", 6000, true);
+return;
+}
+if (ok && changed) {
+syncBootNote("已带入云端最新记录", SYNC_BOOT_NOTE_MS, false, true);
 return;
 }
 SYNC_BOOT.note = "";
+SYNC_BOOT.warn = false;
+SYNC_BOOT.okNote = false;
 syncBootPaint();
 }
 function syncBootPaint() {
 var box = byId("todayRoute");
 if (!box) return;
 var node = byId("tdSyncHint");
-var text = SYNC_BOOT.on ? "正在核对云端记录…" : (SYNC_BOOT.note || "");
+var text = SYNC_BOOT.on ? (SYNC_BOOT.shown ? "正在核对云端记录…" : "") : (SYNC_BOOT.note || "");
 if (!text) {
 if (node && node.parentNode) node.parentNode.removeChild(node);
 return;
@@ -12363,7 +12400,7 @@ node.id = "tdSyncHint";
 node.appendChild(el("i"));
 node.appendChild(txt("span", "", ""));
 }
-node.className = "tdsync" + (SYNC_BOOT.on ? "" : " is-warn");
+node.className = "tdsync" + (SYNC_BOOT.warn ? " is-warn" : (SYNC_BOOT.okNote ? " is-done" : ""));
 node.lastChild.textContent = text;
 if (node.parentNode !== box) {
 var head = box.querySelector(".tdhead");
@@ -15829,7 +15866,8 @@ applyTheme(th0 === "dark" || th0 === "light" ? th0 : lsGet(LS_THEME, null));
 var sk0 = snap().prefs.skin;
 applySkin(sk0 === SKIN_KIMETSU || (!sk0 && lsGet(LS_SKIN, null) === SKIN_KIMETSU) ? SKIN_KIMETSU : "");
 var splitBootPaint = function () {
-syncBootBegin();
+if (!SYNC_BOOT_KICKED) syncBootBegin();
+syncBootKick();
 renderAll();
 renderDailyQuote();
 SPLIT_BOOTED = true;
@@ -16758,8 +16796,11 @@ kgValOf: kgValOf, kgPathRefs: kgPathRefs,
 memSOf: memSOf, memRawS: memRawS, memRateOf: memRateOf, qzWhyRank: qzWhyRank,
 todayRoute: todayRoute,
 syncBoot: {
-begin: syncBootBegin, end: syncBootEnd, paint: syncBootPaint,
-state: function () { return { on: SYNC_BOOT.on, note: SYNC_BOOT.note }; }
+begin: syncBootBegin, end: syncBootEnd, paint: syncBootPaint, pullDone: syncBootPullDone,
+state: function () {
+return { on: SYNC_BOOT.on, shown: SYNC_BOOT.shown, note: SYNC_BOOT.note,
+warn: SYNC_BOOT.warn, okNote: SYNC_BOOT.okNote, done: SYNC_BOOT.done };
+}
 }
 };
 window.__reviewFormula = {
