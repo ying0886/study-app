@@ -1,7 +1,7 @@
 window.__studyBoot = function () {
 (function () {
 "use strict";
-var APP_VERSION = "4.72.0";
+var APP_VERSION = "4.73.0";
 var DATA_VERSION = "2026-11-25";
 var APP_NAME = "学习软件";
 var LEVEL_ORDER = ["A", "B", "C"];
@@ -8668,7 +8668,7 @@ for (var i = 0; i < pool.length; i++) {
 var row = pool[i], oldKey = qzLegacyKeyOf(row.it, row.ex);
 if (oldKey === row.key || !q[sid][oldKey]) continue;
 var oldRec = cloneSnap(q[sid][oldKey]);
-q[sid][row.key] = q[sid][row.key] ? pickEntry(q[sid][row.key], oldRec) : oldRec;
+q[sid][row.key] = q[sid][row.key] ? pickQuizEntry(q[sid][row.key], oldRec) : oldRec;
 legacy.push(oldKey); moved++;
 }
 for (var j = 0; j < legacy.length; j++) { delete q[sid][legacy[j]]; touched++; }
@@ -12310,7 +12310,19 @@ var st = GW_STAGES[0], i;
 for (i = 0; i < GW_STAGES.length; i++) if (pct >= GW_STAGES[i].min) st = GW_STAGES[i];
 return st;
 }
-var TD_FIX_MAX = 3, TD_NEW_MAX = 2, TD_PER_KP = 3, TD_REV_MAX = 2, TD_PART_MAX = 1;
+var TD_FIX_MAX = 3, TD_NEW_MAX = 2, TD_PER_KP = 3, TD_REV_MAX = 2;
+var TD_FIX_CAP = 9, TD_REV_CAP = 4, TD_NEW_CAP = 4;
+var TD_FIX_STEP = 20, TD_BIG_STEP = 40;
+var TD_CONS_W = 3;
+function tdQuota() {
+var n = 0;
+try { n = studyStreak().today || 0; } catch (e) { n = 0; }
+var a = Math.floor(n / TD_FIX_STEP), b = Math.floor(n / TD_BIG_STEP);
+if (a > TD_FIX_CAP - TD_FIX_MAX) a = TD_FIX_CAP - TD_FIX_MAX;
+if (b > TD_REV_CAP - TD_REV_MAX) b = TD_REV_CAP - TD_REV_MAX;
+if (b > TD_NEW_CAP - TD_NEW_MAX) b = TD_NEW_CAP - TD_NEW_MAX;
+return { fix: TD_FIX_MAX + a, rev: TD_REV_MAX + b, fresh: TD_NEW_MAX + b };
+}
 var TD_WHY_MIN = 2, TD_WHY_MAX = 10;
 var TODAY_TIP = "";
 function paintGrowthTip() {
@@ -12421,10 +12433,10 @@ else bits.push("今天动过");
 return bits.join(" · ");
 }
 function todayRoute(sid) {
-var out = { fix: [], rev: [], fresh: [], read: null, why: null, questions: 0, empty: "" }, i, j, k, mt, days, lv, sc, n;
+var out = { fix: [], rev: [], fresh: [], hold: [], read: null, why: null, questions: 0, empty: "" }, i, j, k, mt, days, lv, sc, n;
 var sub = subjectById(sid);
 if (!sub || !QZ_READY) { out.empty = "本科目没有题库，今日路线用不上"; return out; }
-var cand = [], now = nowMs(), list = qzMasteryList(sid);
+var cand = [], hold = [], now = nowMs(), list = qzMasteryList(sid), quota = tdQuota();
 var byKp = {}, poolAll = qzPoolOf(sid), pid;
 for (i = 0; i < poolAll.length; i++) {
 pid = poolAll[i].kp.id;
@@ -12441,7 +12453,15 @@ days = mt.last ? Math.max(0, (now - mt.last) / 86400000) : 99;
 lv = mt.lv === "A" ? 3 : (mt.lv === "B" ? 2 : 1);
 var km = qzKpMemOf(sid, mt.kid);
 if (k === "master" && !km.due) continue;
-var base = mt.open * 10 + qzNum(mt.errs) * 2 + qzNum(mt.guess) * 8
+var unseen = mt.total - mt.done;
+if (!(km.due > 0 || unseen > 0)) {
+hold.push({ kid: mt.kid, name: mt.name, section: mt.section, lv: mt.lv, n: n, total: mt.total, done: mt.done,
+open: mt.open, cons: mt.cons, errs: mt.errs, guess: mt.guess, last: mt.last });
+continue;
+}
+var wrongN = mt.open - mt.cons;
+if (wrongN < 0) wrongN = 0;
+var base = wrongN * 10 + mt.cons * TD_CONS_W + qzNum(mt.errs) * 2 + qzNum(mt.guess) * 8
 + km.due * 2 + (1 - km.minR) * 6 + lv;
 var hub = kgHubOf(sid, mt.kid);
 sc = base * kgValOf(sid, mt.kid, k, mt.last, now);
@@ -12455,11 +12475,13 @@ tag: k === "master" ? "复习" : "补漏"
 cand.sort(function (a, b) { return b.score - a.score; });
 var fixC = [], revC = [], ci;
 for (ci = 0; ci < cand.length; ci++) {
-if (cand[ci].tag === "复习") { if (revC.length < TD_REV_MAX) revC.push(cand[ci]); }
-else if (fixC.length < TD_FIX_MAX) fixC.push(cand[ci]);
+if (cand[ci].tag === "复习") { if (revC.length < quota.rev) revC.push(cand[ci]); }
+else if (fixC.length < quota.fix) fixC.push(cand[ci]);
 }
 out.fix = fixC;
 out.rev = revC;
+hold.sort(function (a, b) { return (b.cons - a.cons) || (b.open - a.open) || (b.last - a.last); });
+out.hold = hold;
 var whyPool = {}, whyRec, wn;
 for (i = 0; i < poolAll.length; i++) {
 whyRec = qzRecOf(sid, poolAll[i].key);
@@ -12482,22 +12504,17 @@ out.why = bestWhy;
 var P = (typeof PATH !== "undefined" && PATH && PATH.subjects) ? PATH : null;
 var pi = P ? pathIndexOf(sid) : -1;
 if (pi >= 0) {
-var p = P.subjects[pi], st = p.stages || [], gi, pts, ks, kid2, kp2, added = 0;
-var pass, pAdd, mt2, seg;
-for (pass = 0; pass < 2 && added < TD_NEW_MAX; pass++) {
-pAdd = 0;
-for (gi = 0; gi < st.length && added < TD_NEW_MAX; gi++) {
+var p = P.subjects[pi], st = p.stages || [], gi, pts, ks, kid2, kp2, mt2, seg;
+for (gi = 0; gi < st.length && out.fresh.length < quota.fresh; gi++) {
 pts = st[gi].pts || [];
-for (j = 0; j < pts.length && added < TD_NEW_MAX; j++) {
+for (j = 0; j < pts.length && out.fresh.length < quota.fresh; j++) {
 ks = pts[j].k || [];
-for (k = 0; k < ks.length && added < TD_NEW_MAX; k++) {
-if (pass === 1 && pAdd >= TD_PART_MAX) break;
+for (k = 0; k < ks.length && out.fresh.length < quota.fresh; k++) {
 kid2 = ks[k];
 mt2 = qzMasteryOf(sid, kid2);
 if (!mt2 || !mt2.total) continue;
 if (isCountedDoneOf(sid, kid2)) continue;
-if (pass === 0) { if (mt2.done > 0) continue; }
-else { if (mt2.tier.key !== "partial") continue; }
+if (mt2.tier.key !== "none" && mt2.tier.key !== "partial") continue;
 n = (byKp[kid2] || []).length;
 if (!n) continue;
 kp2 = qzKpOf(sub, kid2);
@@ -12505,20 +12522,27 @@ if (!kp2) continue;
 seg = "第 " + (st[gi].no || (gi + 1)) + " 段「" + (st[gi].t || "") + "」· ";
 out.fresh.push({
 kid: kid2, name: kp2.name || kid2, section: kp2.section || "", lv: kp2.level || "", n: n,
-why: pass === 0 ? (seg + "还没开始")
-: (seg + "已刷 " + mt2.done + "/" + mt2.total + " 题，还剩 " + (mt2.total - mt2.done) + " 题"),
+why: mt2.done > 0 ? (seg + "已刷 " + mt2.done + "/" + mt2.total + " 题，还剩 " + (mt2.total - mt2.done) + " 题")
+: (seg + "还没开始"),
 tag: "推进",
-part: pass === 1
+part: mt2.done > 0
 });
-added++;
-if (pass === 1) pAdd++;
 }
 }
 }
 }
-}
+var picks = out.fix.concat(out.rev).concat(out.fresh);
 if (typeof lecSecs === "function") {
-var secs0 = lecSecs(sid), si0, gd0;
+var secs0 = lecSecs(sid), si0, gd0, smap = {}, psec, hit;
+for (si0 = 0; si0 < secs0.length; si0++) smap[secs0[si0].sec] = si0;
+for (i = 0; i < picks.length && !out.read; i++) {
+psec = picks[i].section;
+if (!psec || smap[psec] === undefined) continue;
+hit = smap[psec];
+gd0 = lecGotOf(sid, secs0[hit].kids);
+if (gd0 < secs0[hit].kids.length) out.read = { si: hit, sec: secs0[hit].sec, n: secs0[hit].kids.length, got: gd0 };
+}
+if (!out.read) {
 for (si0 = 0; si0 < secs0.length; si0++) {
 gd0 = lecGotOf(sid, secs0[si0].kids);
 if (gd0 < secs0[si0].kids.length) {
@@ -12527,7 +12551,7 @@ break;
 }
 }
 }
-var picks = out.fix.concat(out.rev).concat(out.fresh);
+}
 var dueTotal = 0;
 for (i = 0; i < picks.length; i++) {
 var pk = byKp[picks[i].kid] || [], pn = 0, pj;
@@ -12622,6 +12646,35 @@ var start = seen[tk] ? 0 : (seen[dayKey(1)] ? 1 : -1), streak = 0;
 if (start >= 0) while (seen[dayKey(start + streak)]) streak++;
 return { streak: streak, today: todayN };
 }
+function todayHoldRow(hold) {
+var box = el("div", "tdhold");
+box.setAttribute("data-hold", String(hold.length));
+var hd = el("div", "tdholdhead");
+hd.appendChild(txt("span", "tdholdtag", "今日已练"));
+hd.appendChild(txt("span", "tdholdnote", "今天练过、还没到期 · 不占上面名额，到期自己回来"));
+box.appendChild(hd);
+var ul = el("ul", "tdholdlist"), i, p, li, meta, b;
+for (i = 0; i < hold.length && i < 3; i++) {
+p = hold[i];
+li = el("li", "tdholdrow");
+li.appendChild(txt("span", "tdholdname", p.name));
+meta = p.cons > 0 ? ("巩固中 " + p.cons + " 道")
+: (p.open > 0 ? ("未改正 " + p.open + " 道") : (p.guess > 0 ? "蒙对 " + p.guess + " 道" : "已改对"));
+li.appendChild(txt("span", "tdholdmeta", meta));
+b = txt("button", "tdbtn", "练");
+b.type = "button";
+b.title = "只练这个点（" + p.n + " 道）；选项保持原序";
+b.setAttribute("data-hold-go", p.kid);
+(function (bb, kid) {
+bb.addEventListener("click", function () { qzPracticeKp(kid, "all", true); });
+})(b, p.kid);
+li.appendChild(b);
+ul.appendChild(li);
+}
+if (hold.length > 3) ul.appendChild(txt("li", "tdholdmore", "……还有 " + (hold.length - 3) + " 个今天练过的点，到期会自动回到上面"));
+box.appendChild(ul);
+return box;
+}
 function todayHomeActions(box) {
 var acts = el("div", "tdhomeacts");
 var resume = txt("button", "btn small", "继续上次");
@@ -12638,9 +12691,10 @@ function renderToday() {
 var box = byId("todayRoute");
 if (!box) return;
 var r = todayRoute(SID), picks = r.fix.concat(r.rev).concat(r.fresh), i;
+var hasHold = !!(r.hold && r.hold.length);
 box.hidden = false;
 box.innerHTML = "";
-if (!picks.length && !r.read) {
+if (!picks.length && !r.read && !hasHold) {
 var emptyHead = el("div", "tdhead");
 emptyHead.appendChild(txt("h2", "", "今日学习台"));
 emptyHead.appendChild(txt("span", "tdsub", "今天没有到期任务"));
@@ -12692,9 +12746,11 @@ go.setAttribute("data-today-go", "1");
 go.addEventListener("click", function () { todayRun(); });
 box.appendChild(go);
 }
+if (hasHold) box.appendChild(todayHoldRow(r.hold));
 box.setAttribute("data-fix", String(r.fix.length));
 box.setAttribute("data-rev", String(r.rev.length));
 box.setAttribute("data-fresh", String(r.fresh.length));
+box.setAttribute("data-hold", String(hasHold ? r.hold.length : 0));
 var tail = picks.length ? (picks.length + " 个点，约 " + r.questions + " 题") : "";
 if (r.read) tail += (tail ? "；再读一节 " : "") + "讲义 " + r.read.sec;
 TODAY_TIP = tail;
