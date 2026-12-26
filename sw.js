@@ -1,10 +1,10 @@
-/* sw.js —— 线上拆分版 Service Worker（build-online.mjs 把 04cff634 换成构建版本号；勿手改部署目录里的副本）
+/* sw.js —— 线上拆分版 Service Worker（build-online.mjs 把 ae2852f5 换成构建版本号；勿手改部署目录里的副本）
    策略：
      · assets/ 与 data/ 下都是带内容哈希的文件名 → cache-first（取过一次就永远命中，发新版换文件名）
      · 导航请求（study.html）→ network-first，2 秒没回就先用缓存顶上（同时后台继续拉新版并写回缓存）
      · update.json → 不拦截，始终走网络（更新检查不能被旧缓存骗）
      · 激活时清掉旧版本缓存。 */
-var CACHE = "study-04cff634";
+var CACHE = "study-ae2852f5";
 var CACHE_PREFIX = "study-";
 
 self.addEventListener("install", function (e) {
