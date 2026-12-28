@@ -1,7 +1,7 @@
 window.__studyBoot = function () {
 (function () {
 "use strict";
-var APP_VERSION = "4.77.0";
+var APP_VERSION = "4.78.0";
 var DATA_VERSION = "2026-11-25";
 var APP_NAME = "学习软件";
 var LEVEL_ORDER = ["A", "B", "C"];
@@ -8322,6 +8322,43 @@ if (d < 1) return Math.max(1, Math.round(d * 24)) + " 小时后";
 if (d < 30) return Math.round(d) + " 天后";
 return Math.round(d / 30) + " 个月后";
 }
+var TD_FADE_MAX = 20;
+function qzFadePoolOf(sid, now) {
+now = now || nowMs();
+var pool = qzPoolOf(sid), arr = [], i, rec, m;
+for (i = 0; i < pool.length; i++) {
+rec = qzRecOf(sid, pool[i].key);
+if (!rec) continue;
+m = qzMemOf(rec, now);
+if (!m.known || !m.overdue) continue;
+arr.push({ item: pool[i], R: m.R, dueAt: m.dueAt });
+}
+arr.sort(function (a, b) {
+if (a.R !== b.R) return a.R - b.R;
+if (a.dueAt !== b.dueAt) return a.dueAt - b.dueAt;
+return a.item.key < b.item.key ? -1 : (a.item.key > b.item.key ? 1 : 0);
+});
+var total = arr.length, list = arr.slice(0, TD_FADE_MAX), out = [], kids = {}, pts = 0;
+var minR = 1, maxR = 0, k;
+for (i = 0; i < list.length; i++) {
+out.push(list[i].item);
+kids[list[i].item.kp.id] = 1;
+if (list[i].R < minR) minR = list[i].R;
+if (list[i].R > maxR) maxR = list[i].R;
+}
+for (k in kids) if (has0(kids, k)) pts++;
+return { list: out, total: total, n: out.length, pts: pts, minR: minR, maxR: maxR };
+}
+function qzFadeDrill(sid) {
+if (!QZ_READY) return;
+var f = qzFadePoolOf(sid);
+if (!f.n) { qzToast("现在没有到期的题，不用急着复习"); return; }
+qzEnter();
+qzStartRun(f.list, "快忘了 · 最可能忘的 " + f.n + " 道", "", "");
+if (f.total > f.n) {
+qzToast("本科目到期 " + f.total + " 道，这一组先复习最可能忘的 " + f.n + " 道");
+}
+}
 var QZ_FIX_STREAK = 3;
 function qzHasC(rec) {
 return !!(rec && rec.c !== undefined && rec.c !== null && rec.c !== "");
@@ -12433,7 +12470,7 @@ else bits.push("今天动过");
 return bits.join(" · ");
 }
 function todayRoute(sid) {
-var out = { fix: [], rev: [], fresh: [], hold: [], read: null, why: null, questions: 0, empty: "" }, i, j, k, mt, days, lv, sc, n;
+var out = { fix: [], rev: [], fresh: [], hold: [], read: null, why: null, fade: null, questions: 0, empty: "" }, i, j, k, mt, days, lv, sc, n;
 var sub = subjectById(sid);
 if (!sub || !QZ_READY) { out.empty = "本科目没有题库，今日路线用不上"; return out; }
 var cand = [], hold = [], now = nowMs(), list = qzMasteryList(sid), quota = tdQuota();
@@ -12501,6 +12538,8 @@ bestWhy = { code: WHY_CODES[j].k, label: WHY_CODES[j].label, tip: WHY_CODES[j].t
 }
 }
 out.why = bestWhy;
+var fd = qzFadePoolOf(sid, now);
+out.fade = fd.n ? fd : null;
 var P = (typeof PATH !== "undefined" && PATH && PATH.subjects) ? PATH : null;
 var pi = P ? pathIndexOf(sid) : -1;
 if (pi >= 0) {
@@ -12582,6 +12621,32 @@ b.addEventListener("click", function () { qzPracticeKp(kid, "all", keep); });
 })(p.kid, p.tag !== "复习");
 li.appendChild(b);
 return li;
+}
+function fdPctText(minR, maxR) {
+if (maxR < 0.005) return "预计还记得不到 1%";
+var lo = Math.floor(minR * 100), hi = Math.ceil(maxR * 100);
+if (hi > 79) hi = 79;
+if (lo >= hi) lo = hi - 1;
+if (lo < 0) lo = 0;
+return "预计还记得 " + lo + "%–" + hi + "%";
+}
+function todayFadeRow(f) {
+var rd = el("div", "tdfade");
+rd.appendChild(txt("span", "fdtag", "快忘了"));
+var dm = el("div", "fdmain");
+dm.appendChild(txt("div", "fdname", "最可能忘的 " + f.n + " 道"));
+dm.appendChild(txt("div", "fdwhy", (f.total > f.n
+? ("全科 " + f.total + " 道到期 · 跨 " + f.pts + " 个考点 · ")
+: ("本科目到期的 " + f.n + " 道全在这里 · ")) + fdPctText(f.minR, f.maxR)));
+rd.appendChild(dm);
+var b = txt("button", "tdbtn", "复习这 " + f.n + " 道");
+b.type = "button";
+b.title = "把本科目到期题里预测最可能忘的 " + f.n + " 道凑成一组（不论知识点，按可提取性从低到高；" +
+"每题只进组一次，答对后短期内不会再插队）";
+b.setAttribute("data-fade-go", "1");
+b.addEventListener("click", function () { qzFadeDrill(SID); });
+rd.appendChild(b);
+return rd;
 }
 function todayWhyRow(w) {
 var rd = el("div", "tdread tdwhygrp");
@@ -12694,7 +12759,7 @@ var r = todayRoute(SID), picks = r.fix.concat(r.rev).concat(r.fresh), i;
 var hasHold = !!(r.hold && r.hold.length);
 box.hidden = false;
 box.innerHTML = "";
-if (!picks.length && !r.read && !hasHold) {
+if (!picks.length && !r.read && !hasHold && !r.fade) {
 var emptyHead = el("div", "tdhead");
 emptyHead.appendChild(txt("h2", "", "今日学习台"));
 emptyHead.appendChild(txt("span", "tdsub", "今天没有到期任务"));
@@ -12719,6 +12784,7 @@ for (i = 0; i < picks.length; i++) ol.appendChild(todayRow(picks[i], i));
 box.appendChild(ol);
 }
 if (r.why) box.appendChild(todayWhyRow(r.why));
+if (r.fade) box.appendChild(todayFadeRow(r.fade));
 if (r.read) {
 var rd = el("div", "tdread");
 rd.appendChild(txt("span", "rdtag", "读讲义"));
@@ -12751,6 +12817,7 @@ box.setAttribute("data-fix", String(r.fix.length));
 box.setAttribute("data-rev", String(r.rev.length));
 box.setAttribute("data-fresh", String(r.fresh.length));
 box.setAttribute("data-hold", String(hasHold ? r.hold.length : 0));
+box.setAttribute("data-fade", String(r.fade ? r.fade.n : 0));
 var tail = picks.length ? (picks.length + " 个点，约 " + r.questions + " 题") : "";
 if (r.read) tail += (tail ? "；再读一节 " : "") + "讲义 " + r.read.sec;
 TODAY_TIP = tail;
@@ -15757,6 +15824,7 @@ heat: repHeatCells,
 dedupShift: qzDedupShift, dedupSnap: qzDedupSnap, dedupConf: QZ_DEDUP, dedupVer: QZ_DEDUP_V,
 archiveMd: repMarkdown,
 today: todayRoute, todayRun: todayRun, renderToday: renderToday,
+fadePool: qzFadePoolOf, fadeDrill: qzFadeDrill,
 evOpen: qzEvOpen, evClose: qzEvClose, evRows: qzEvRows, evRule: qzEvRule, evScore: qzEvScoreText,
 evOpenNow: function () { return !!(evDrawer && !evDrawer.hidden); },
 evKid: function () { return EV_KID; },
@@ -15885,6 +15953,7 @@ reflectSave: qzReflectSave,
 whyOn: qzWhyOn, whySet: qzWhySetByKey, whyCount: qzWhyCount, whyList: qzWhyList,
 whyStat: qzWhyStat, whyCodes: WHY_CODES, renderWhy: qzRenderWhy, mergeWhy: mergeWhyMap,
 whyPool: qzWhyPoolOf, whyDrill: qzWhyDrill,
+fadePool: qzFadePoolOf, fadeDrill: qzFadeDrill,
 whyBar: qzWhyBar, selfJudge: qzSelf,
 reflectList: qzReflectList, renderReflect: qzRenderReflect,
 recallOn: recallOn,
