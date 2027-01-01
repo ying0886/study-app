@@ -1,7 +1,7 @@
 window.__studyBoot = function () {
 (function () {
 "use strict";
-var APP_VERSION = "4.81.2";
+var APP_VERSION = "4.82.0";
 var DATA_VERSION = "2026-11-25";
 var APP_NAME = "学习软件";
 var LEVEL_ORDER = ["A", "B", "C"];
@@ -860,6 +860,39 @@ function examFormatOf(sub) {
 var f = sub && sub.examFormat;
 return (f && f.items && f.items.length) ? f : null;
 }
+function examSplitOf(sub) {
+var f = examFormatOf(sub);
+if (!f) return false;
+for (var i = 0; i < f.items.length; i++) if (f.items[i].type === "单选" || f.items[i].type === "多选") return true;
+return false;
+}
+function examAnswerRaw(ex) {
+var s = String((ex && ex.a) || "");
+var m = s.match(/^<p><b>答案[：:]([\s\S]*?)<\/b>/);
+if (!m) return null;
+if (m[1].trim()) return m[1].trim();
+var rest = s.slice(m.index + m[0].length).match(/^([^<]*)/);
+return rest ? rest[1].trim() : "";
+}
+function examMultiEx(ex) {
+var raw = examAnswerRaw(ex);
+return raw !== null && /^[A-F]{2,6}$/.test(raw);
+}
+function examKeyOf(sub, row) {
+var t = (row && row.ex && row.ex.type) || "";
+if (t === "选择" && examSplitOf(sub)) return (row.it && row.it.ma && row.it.ma.length) ? "多选" : "单选";
+return t;
+}
+function examKeyOfEx(sub, ex) {
+var t = (ex && ex.type) || "";
+if (t === "选择" && examSplitOf(sub)) return examMultiEx(ex) ? "多选" : "单选";
+return t;
+}
+function examTypeHit(sub, row, want) {
+if (!want || want === "全部") return true;
+if (examKeyOf(sub, row) === want) return true;
+return !!row && !!row.ex && row.ex.type === want;
+}
 function examScoreOf(sub, type) {
 var f = examFormatOf(sub);
 if (!f) return 0;
@@ -870,7 +903,7 @@ function examCountOf(sub, type) {
 var n = 0, list = (sub && sub.knowledgePoints) || [];
 for (var i = 0; i < list.length; i++) {
 var ex = list[i].examples || [];
-for (var j = 0; j < ex.length; j++) if (ex[j].type === type) n++;
+for (var j = 0; j < ex.length; j++) if (examKeyOfEx(sub, ex[j]) === type) n++;
 }
 return n;
 }
@@ -902,7 +935,8 @@ b.setAttribute("data-score", String(item.score || 0));
 b.appendChild(txt("span", "nm", item.label || item.type));
 b.appendChild(txt("span", "sc", (item.score || 0) + " 分"));
 if (examGapOf(sub, item, total) >= 0) b.appendChild(txt("span", "gap", "题少"));
-b.title = (item.label || item.type) + " " + (item.score || 0) + " 分（占 " + share + "%）· 程序内 " +
+b.title = (item.label || item.type) + " " + (item.score || 0) + " 分（占 " + share + "%）" +
+(item.each ? " · 每题 " + item.each + " 分" : "") + " · 程序内 " +
 n + " 道" + (item.hint ? "\n" + item.hint : "") + "\n点击只练这一题型";
 b.addEventListener("click", function () { qzPracticeType(item.type, item.label || item.type); });
 examSegs.appendChild(b);
@@ -8286,7 +8320,7 @@ var ly = opt ? qzNum(opt.ly) : 0;
 for (var i = 0; i < pool.length; i++) {
 var q = pool[i];
 if (sec !== "全部" && q.kp.section !== sec) continue;
-if (type !== "全部" && q.ex.type !== type) continue;
+if (type !== "全部" && !examTypeHit(qzSubject(sid), q, type)) continue;
 if (ly && qzLyOf(q.it) !== ly) continue;
 out.total++;
 var rec = qzRecOf(sid, q.key);
@@ -8580,9 +8614,9 @@ return (x > 0 ? "+" : (x < 0 ? "−" : "±")) + Math.abs(x);
 }
 var PRED_MIN = 5;
 function qzTypeStat(sid, type) {
-var pool = qzPoolOf(sid), n = 0, right = 0, i, r;
+var sub = qzSubject(sid), pool = qzPoolOf(sid), n = 0, right = 0, i, r;
 for (i = 0; i < pool.length; i++) {
-if (type && pool[i].ex.type !== type) continue;
+if (type && !examTypeHit(sub, pool[i], type)) continue;
 n++;
 r = qzRecOf(sid, pool[i].key);
 if (r && r.r === 1) right++;
@@ -9475,7 +9509,7 @@ tb.appendChild(row);
 }
 box.appendChild(tb);
 var hint = p.official
-? "题型与分值取自科目数据（如化学＝期末：判断 10 ＋ 选择 30 ＋ 简答 20 ＋ 计算 40）。"
+? "题型与分值取自科目数据（如化学＝期末：判断 10 ＋ 选择 30 ＋ 简答 20 ＋ 计算 40；军理：单选 60 ＋ 多选 30 ＋ 判断 10）。"
 : "该科目没有官方题型分值，这里按题量占比摊到 100 分，只作横向参考。";
 if (p.worst && p.worst.lost >= 5) {
 hint += " 目前丢分主要在「" + p.worst.label + "」，正确率 " + p.worst.rate + "%。";
@@ -9884,7 +9918,7 @@ var sub = qzSubject(QZ.sid);
 var secs = [], types = [];
 for (var i = 0; i < pool.length; i++) {
 if (secs.indexOf(pool[i].kp.section) < 0) secs.push(pool[i].kp.section);
-var t = pool[i].ex.type;
+var t = examKeyOf(sub, pool[i]);
 if (types.indexOf(t) < 0) types.push(t);
 }
 secs.sort(function (a, b) {
@@ -9910,7 +9944,7 @@ typeSel.innerHTML = "";
 typeSel.appendChild(qzOption("全部", "全部题型"));
 for (i = 0; i < types.length; i++) {
 n = 0;
-for (j = 0; j < pool.length; j++) if (pool[j].ex.type === types[i]) n++;
+for (j = 0; j < pool.length; j++) if (examTypeHit(sub, pool[j], types[i])) n++;
 var tag = "";
 if (fmt) {
 var exScore = examScoreOf(sub, types[i]);
@@ -10174,7 +10208,7 @@ var pool = QZ.pool, n = 0, i;
 for (i = 0; i < pool.length; i++) {
 if (QZ.cfg.sec !== "全部" && pool[i].kp.section !== QZ.cfg.sec) continue;
 if (qzNum(QZ.cfg.ly) && qzLyOf(pool[i].it) !== qzNum(QZ.cfg.ly)) continue;
-if (QZ.cfg.type !== "全部" && pool[i].ex.type !== QZ.cfg.type) continue;
+if (QZ.cfg.type !== "全部" && !examTypeHit(qzSubject(QZ.sid), pool[i], QZ.cfg.type)) continue;
 if (qzRecOf(QZ.sid, pool[i].key)) continue;
 n++;
 }
@@ -10205,7 +10239,7 @@ var shuffled = (ord === "rand" || ord === "newrand");
 for (i = 0; i < pool.length; i++) {
 var q = pool[i];
 if (QZ.cfg.sec !== "全部" && q.kp.section !== QZ.cfg.sec) continue;
-if (QZ.cfg.type !== "全部" && q.ex.type !== QZ.cfg.type) continue;
+if (QZ.cfg.type !== "全部" && !examTypeHit(qzSubject(QZ.sid), q, QZ.cfg.type)) continue;
 if (qzNum(QZ.cfg.ly) && qzLyOf(q.it) !== qzNum(QZ.cfg.ly)) continue;
 r = qzRecOf(QZ.sid, q.key);
 if (ord === "wrong" && !qzOpenRec(r)) continue;
@@ -10247,10 +10281,10 @@ return x - y;
 });
 }
 if (QZ.cfg.order === "exam") {
-var f2 = examFormatOf(qzSubject(QZ.sid)), rank = {};
+var sub2 = qzSubject(QZ.sid), f2 = examFormatOf(sub2), rank = {};
 if (f2) for (i = 0; i < f2.items.length; i++) rank[f2.items[i].type] = i;
 out.sort(function (a, b) {
-var ra = rank[a.ex.type], rb = rank[b.ex.type];
+var ra = rank[examKeyOf(sub2, a)], rb = rank[examKeyOf(sub2, b)];
 if (ra === undefined) ra = 99;
 if (rb === undefined) rb = 99;
 return ra - rb;
@@ -10406,7 +10440,7 @@ function qzMetaPaint(q, open) {
 var meta = byId("qMeta");
 if (!meta) return;
 var typeEl = byId("qMetaType"), kpEl = byId("qMetaKp");
-var type = (q && q.ex && q.ex.type) ? String(q.ex.type) : "";
+var type = (q && q.ex) ? examKeyOf(qzSubject(QZ.sid), q) : "";
 var kp = (q && q.kp) ? q.kp : {};
 var sec = kp.section ? (String(kp.section) + " · " + (kp.name || "")) : String(kp.name || "");
 var on = !!open && !!sec;
@@ -10754,7 +10788,7 @@ QZ.rec.right++;
 for (var i = 0; i < QZ.rec.wrong.length; i++) {
 if (QZ.rec.wrong[i].pos === QZ.pos) { QZ.rec.wrong.splice(i, 1); break; }
 }
-var bt = QZ.rec.byType[q.ex.type];
+var bt = QZ.rec.byType[examKeyOf(qzSubject(QZ.sid), q)];
 if (bt) bt.right++;
 qzSaveRec(QZ.sid, q.key, true);
 qzRefreshKp(q.kp.id);
@@ -10783,7 +10817,7 @@ wa: wrong ? String(wrong.wa || "") : "", wm: wrong ? (wrong.wm || "opt") : "opt"
 disp: wrong ? String(wrong.disp || "") : "",
 ansdisp: wrong ? String(wrong.ansdisp || "") : ""
 });
-var t = q.ex.type;
+var t = examKeyOf(qzSubject(QZ.sid), q);
 if (!rec.byType[t]) rec.byType[t] = { n: 0, right: 0 };
 rec.byType[t].n++;
 if (right) rec.byType[t].right++;
@@ -11345,7 +11379,7 @@ kind: "按本组总题量折算（未答计 0）", items: [] };
 }
 var totals = {}, qi;
 for (qi = 0; qi < QZ.list.length; qi++) {
-var qrow = QZ.list[qi], qt = qrow && qrow.ex && qrow.ex.type;
+var qrow = QZ.list[qi], qt = (qrow && qrow.ex) ? examKeyOf(sub, qrow) : "";
 if (qt) totals[qt] = (totals[qt] || 0) + 1;
 }
 var items = [], j, t, d, acc, est = 0, estAdj = 0, total = 0;
@@ -11397,23 +11431,20 @@ ch.textContent = !qzSimOn()
 : "本次出全卷：符合上面筛选的全部题目");
 }
 }
-var PAPER_UNIT = { "判断": 1, "选择": 2, "多选": 2, "填空": 2, "简答": 10, "计算": 10, "论述": 10, "编程": 10 };
+var PAPER_UNIT = { "单选": 1, "判断": 1, "选择": 2, "多选": 2, "填空": 2, "简答": 10, "计算": 10, "论述": 10, "编程": 10 };
 function qzPaperUnit(t) { return qzNum(PAPER_UNIT[t]) || 2; }
 function qzPaperPlan(sid) {
 var sub = qzSubject(sid), fmt = examFormatOf(sub);
 if (!fmt) return null;
-var pool = qzPoolOf(sid), by = {}, i, t, o = { rows: [], total: 0, score: 0, short: 0 };
-for (i = 0; i < pool.length; i++) {
-t = pool[i].ex.type || "";
-if (!by[t]) by[t] = [];
-by[t].push(pool[i]);
-}
+var pool = qzPoolOf(sid), i, o = { rows: [], total: 0, score: 0, short: 0 };
 for (i = 0; i < fmt.items.length; i++) {
 var f = fmt.items[i] || {}, ty = f.type || "", sc = qzNum(f.score);
 if (!sc) continue;
-var unit = qzPaperUnit(ty);
+var eachN = Number(f.each);
+var unit = (isFinite(eachN) && eachN > 0) ? eachN : qzPaperUnit(ty);
 var want = Math.max(1, Math.round(sc / unit));
-var have = (by[ty] || []).length;
+var have = 0;
+for (var j = 0; j < pool.length; j++) if (examTypeHit(sub, pool[j], ty)) have++;
 var take = Math.min(want, have);
 if (take < want) o.short += want - take;
 o.rows.push({ type: ty, label: f.label || ty, score: sc, unit: unit,
@@ -11426,12 +11457,12 @@ return o.total ? o : null;
 function qzPaperBuild(sid) {
 var plan = qzPaperPlan(sid);
 if (!plan) return null;
-var pool = qzPoolOf(sid), list = [], seen = {}, i, j, k, tmp, row, bag, got;
+var sub = qzSubject(sid), pool = qzPoolOf(sid), list = [], seen = {}, i, j, k, tmp, row, bag, got;
 for (i = 0; i < plan.rows.length; i++) {
 row = plan.rows[i];
 if (!row.take) continue;
 bag = [];
-for (j = 0; j < pool.length; j++) if ((pool[j].ex.type || "") === row.type) bag.push(pool[j]);
+for (j = 0; j < pool.length; j++) if (examTypeHit(sub, pool[j], row.type)) bag.push(pool[j]);
 for (j = bag.length - 1; j > 0; j--) {
 k = Math.floor(Math.random() * (j + 1));
 tmp = bag[j]; bag[j] = bag[k]; bag[k] = tmp;
@@ -11509,7 +11540,7 @@ for (i = 0; i < PAPER.pending.length; i++) {
 var ppos = PAPER.pending[i];
 if (PAPER.judged[ppos] !== undefined) continue;
 var pq = QZ.list[ppos];
-if (pq) waitType[pq.ex.type] = 1;
+if (pq) waitType[examKeyOf(qzSubject(QZ.sid), pq)] = 1;
 }
 }
 box.innerHTML = "";
@@ -11582,7 +11613,10 @@ var per = 0, pi, prow;
 if (PAPER.plan) {
 for (pi = 0; pi < PAPER.plan.rows.length; pi++) {
 prow = PAPER.plan.rows[pi];
-if (prow.type === q.ex.type) { per = Math.round(prow.score / Math.max(1, prow.want)); break; }
+if (prow.type === examKeyOf(qzSubject(QZ.sid), q)) {
+per = Math.round(prow.score / Math.max(1, prow.want) * 10) / 10;
+break;
+}
 }
 }
 meta.appendChild(txt("span", "", (q.ex.type || "") +
@@ -11742,7 +11776,8 @@ var answered = !!QZ.sim.picks[mkI];
 if (mmk && mmk.g) {
 if (answered && mr && mr.r === 1) {
 mkFold.total++;
-mkFold.byType[mq.ex.type] = (mkFold.byType[mq.ex.type] || 0) + 1;
+var mkT = examKeyOf(qzSubject(QZ.sid), mq);
+mkFold.byType[mkT] = (mkFold.byType[mkT] || 0) + 1;
 } else if (answered && mr && mr.r === 0) mkLose++;
 else mkSkip++;
 }
