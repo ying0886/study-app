@@ -1,6 +1,6 @@
 {
-  "version": "4.81.1",
+  "version": "4.81.2",
   "url": "https://ying0886.github.io/study-app/study.html",
-  "notes": "①修军理 e7s3-02 3 道选择题题干缺右括号（「转向了（」→「转向了（　）。」等，补全后与同库其他题格式一致）；全库 2323 道扫描仅此 3 处异常②app-check 基线登记 1 条误配（e7s3-01#87 为 PPT 自编题被低相似度配到 App 另一题，非错字），闸门恢复 0 未登记",
-  "date": "2026-12-31"
+  "notes": "①刷题首屏统计条下新增「统计口径」固定说明行（#qStatNote）：正确率 = 最近一次答对的题数 ÷ 已做题数（同一题只取最近一次）；「蒙对」「想了很久」「丢分归因」只是手动标记，不计入正确率②check.mjs 新增乱码检测断言：横扫 subjects.json 原始文本与 teach / brief / assoc / concept 四层注入源里的 � / Ã / â€ / ï¿½③新增 _build/guard-mutate.mjs 变异自检（5 类故意改坏的数据必须让 check 变红、未改副本必须全绿）；新增 _tmp/qstatnote-test.mjs 界面自测 7 项；核心回归 23 个全过。未动：题库、判分、分级、掌握度、快照 schema",
+  "date": "2027-01-01"
 }
