@@ -1,7 +1,7 @@
 window.__studyBoot = function () {
 (function () {
 "use strict";
-var APP_VERSION = "4.83.0";
+var APP_VERSION = "4.83.1";
 var DATA_VERSION = "2026-11-25";
 var APP_NAME = "学习软件";
 var LEVEL_ORDER = ["A", "B", "C"];
@@ -8695,6 +8695,7 @@ if (!worst || lost > worst.lost) worst = { label: items[j].label, lost: lost, ra
 }
 return { enough: true, sid: sid, name: sub.name, total: total, est: est, rate: Math.round(est / (total || 100) * 100),
 items: items, worst: worst, official: !!fmt, answered: answered, base: Math.round(base * 100),
+right: doneRight, doneRate: answered ? Math.round(doneRight / answered * 100) : 0,
 poolN: pool.length, cov: pool.length ? Math.round(answered / pool.length * 100) : 0 };
 }
 function migrateQuizToSnap() {
@@ -9518,7 +9519,8 @@ box.appendChild(txt("p", "qwhint", hint));
 box.appendChild(txt("p", "qkpsum",
 "按「该题型已答对数 ÷ 该题型题量 × 分值」推算：没做过的题按拿不到分算，所以刷得越全这个数才越接近真实水平。"));
 box.appendChild(txt("p", "qkpsum",
-"已做 " + p.answered + " 题，正确率 " + p.base + "%（只作横向参考，不与上面的分数相加）。"));
+"全库口径 " + p.base + "% ＝ 答对 " + p.right + " 题 ÷ 全库 " + p.poolN + " 题（没做过的按未得分算）；"
++ "只算做过的 " + p.answered + " 题，正确率是 " + p.doneRate + "%（刷题统计条用的就是这个口径）。两者分母不同，只作横向参考，不与上面的分数相加。"));
 box.appendChild(txt("p", "qkpsum",
 "全库 " + p.poolN + " 题里已做 " + p.answered + " 题（" + p.cov + "%）" +
 (p.cov < 60 ? "——覆盖不到六成，这个分数只说明方向，别当成预测。" : "——覆盖面够了，可以当参考。")));
